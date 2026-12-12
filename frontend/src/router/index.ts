@@ -1,6 +1,6 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
-const routes = [
+const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/check' },
   { path: '/check', name: 'check', component: () => import('../views/CheckView.vue') },
   { path: '/report/:id', name: 'report', component: () => import('../views/ReportView.vue') },

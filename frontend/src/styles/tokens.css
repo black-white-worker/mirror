@@ -1,0 +1,62 @@
+:root {
+  color-scheme: light;
+
+  /* 标镜工作台设计令牌：深墨色侧栏 + 浅色工作面 + 青绿色主操作 */
+  --bj-bg: #f2f5f7;
+  --bj-bg-soft: #eef3f5;
+  --bj-surface: #ffffff;
+  --bj-surface-muted: #f7f9fa;
+  --bj-surface-strong: #edf2f4;
+  --bj-ink: #13202e;
+  --bj-ink-2: #475467;
+  --bj-ink-3: #7a8797;
+  --bj-line: #dde5ea;
+  --bj-line-strong: #cbd6df;
+  --bj-primary: #0f766e;
+  --bj-primary-strong: #0b5f59;
+  --bj-primary-soft: #e6f4f1;
+  --bj-accent: #0ea5a3;
+  --bj-success: #16794a;
+  --bj-success-soft: #e8f5ee;
+  --bj-danger: #b42318;
+  --bj-danger-soft: #fdecea;
+  --bj-warning: #b45309;
+  --bj-warning-soft: #fef3e2;
+  --bj-muted: #64748b;
+  --bj-muted-soft: #f1f4f6;
+  --bj-sidebar: #0d1b2a;
+  --bj-sidebar-raised: #12263a;
+  --bj-sidebar-text: #cbd5e1;
+  --bj-sidebar-muted: #7f93a8;
+  --bj-radius: 12px;
+  --bj-radius-sm: 8px;
+  --bj-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.04);
+  --bj-shadow-strong: 0 12px 32px rgba(15, 23, 42, 0.08);
+
+  /* Element Plus 主题变量覆盖，让现有组件自动跟随标镜色系 */
+  --el-color-primary: #0f766e;
+  --el-color-primary-light-3: #4a9e97;
+  --el-color-primary-light-5: #86c4be;
+  --el-color-primary-light-7: #c2e3df;
+  --el-color-primary-light-8: #d9efec;
+  --el-color-primary-light-9: #edf8f6;
+  --el-color-primary-dark-2: #0b5f59;
+  --el-color-success: #16794a;
+  --el-color-success-light-9: #e8f5ee;
+  --el-color-warning: #b45309;
+  --el-color-warning-light-9: #fef3e2;
+  --el-color-danger: #b42318;
+  --el-color-danger-light-9: #fdecea;
+  --el-color-info: #64748b;
+  --el-border-radius-base: 8px;
+  --el-border-radius-small: 6px;
+  --el-font-size-base: 13px;
+  --el-text-color-primary: #13202e;
+  --el-text-color-regular: #475467;
+  --el-text-color-secondary: #7a8797;
+  --el-border-color: #dde5ea;
+  --el-border-color-light: #e8eef2;
+  --el-fill-color-blank: #ffffff;
+  --el-bg-color: #ffffff;
+  --el-bg-color-page: #f2f5f7;
+}

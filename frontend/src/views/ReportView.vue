@@ -1,14 +1,11 @@
 <template>
-  <div class="page" v-if="report">
-    <div class="head">
-      <div>
-        <div class="title">
-          {{ report.labelNo }} · {{ report.productName }}
-          <el-tag size="small" type="info" style="margin-left: 8px">{{ report.category }}</el-tag>
-        </div>
-        <div class="sub">标准版本 {{ report.standardVersion }} · 生成于 {{ report.generatedAt }}</div>
-      </div>
-      <div class="head-actions">
+  <div v-if="report" class="page">
+    <PageHeader
+      kicker="CHECK REPORT"
+      :title="`${report.labelNo} · ${report.productName}`"
+      :description="`品类 ${report.category} · 标准版本 ${report.standardVersion} · 生成于 ${report.generatedAt}`"
+    >
+      <template #actions>
         <el-radio-group v-model="version" size="small" @change="reload">
           <el-radio-button value="2011">2011 版</el-radio-button>
           <el-radio-button value="2025">2025 版</el-radio-button>
@@ -16,35 +13,41 @@
         <el-button size="small" @click="recheck" :loading="loading">重新核对</el-button>
         <el-button size="small" type="primary" plain @click="exportXlsx">导出 Excel</el-button>
         <el-button size="small" plain @click="exportCsv">导出 CSV</el-button>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <el-alert :title="report.safeNotice" type="warning" :closable="false" show-icon class="notice" />
 
-    <el-row :gutter="12" class="stats">
-      <el-col :span="4" v-for="s in statCards" :key="s.key">
-        <div class="stat" :class="s.cls">
-          <div class="num">{{ s.value }}</div>
-          <div class="label">{{ s.label }}</div>
-        </div>
-      </el-col>
-    </el-row>
+    <div class="bj-stat-grid">
+      <div v-for="s in statCards" :key="s.key" class="bj-stat" :class="s.cls">
+        <div class="bj-stat__num">{{ s.value }}</div>
+        <div class="bj-stat__label">{{ s.label }}</div>
+      </div>
+    </div>
 
-    <el-row :gutter="16">
-      <el-col :span="10">
+    <div class="report-layout">
+      <div class="bj-stack">
         <el-card shadow="never" class="evidence">
           <template #header>
             <div class="card-head">
-              <span>证据位置</span>
+              <div class="evidence-title">
+                <span class="bj-card-title">证据位置</span>
+                <el-tag size="small" effect="plain">原图坐标</el-tag>
+              </div>
               <el-switch v-model="showBoxes" active-text="显示坐标框" size="small" />
             </div>
           </template>
 
           <div v-if="report.imageKey" class="stage">
             <img :src="imageUrl(report.imageKey)" class="shot" alt="标签原图" />
-            <div v-for="f in boxFields" :key="f.fieldKey" v-show="showBoxes" class="box"
-                 :class="{ active: f.fieldKey === activeField }"
-                 :style="boxStyle(f)">
+            <div
+              v-for="f in boxFields"
+              :key="f.fieldKey"
+              v-show="showBoxes"
+              class="box"
+              :class="{ active: f.fieldKey === activeField }"
+              :style="boxStyle(f)"
+            >
               <span class="box-tag">{{ f.fieldLabel || f.fieldKey }}</span>
             </div>
           </div>
@@ -53,28 +56,46 @@
             <div class="schematic-note">
               示例标签没有附原图，这里按识别坐标画出示意位置；接真实 OCR 后会叠在照片上。
             </div>
-            <div v-for="f in boxFields" :key="f.fieldKey" class="box"
-                 :class="{ active: f.fieldKey === activeField }" :style="boxStyle(f)">
+            <div
+              v-for="f in boxFields"
+              :key="f.fieldKey"
+              class="box"
+              :class="{ active: f.fieldKey === activeField }"
+              :style="boxStyle(f)"
+            >
               <span class="box-tag">{{ f.fieldLabel || f.fieldKey }}</span>
             </div>
           </div>
 
-          <div class="hint">
-            点右侧结论里的“定位”会高亮对应字段。低置信度字段（&lt; {{ threshold }}) 会标黄。
+          <div class="evidence-meta">
+            <span>画布 {{ imgW }} × {{ imgH }}</span>
+            <span>{{ boxFields.length }} 个可定位字段</span>
+            <span>低置信度阈值 &lt; {{ threshold }}</span>
+          </div>
+          <div class="bj-muted evidence-hint">
+            点右侧结论里的“定位”会高亮对应字段；低置信度字段会标黄。
           </div>
         </el-card>
 
-        <el-card shadow="never" style="margin-top: 14px">
+        <el-card shadow="never">
           <template #header>
-            <div class="card-head"><span>整改模拟</span>
-              <span class="hint">只在内存里算，不落库</span>
+            <div class="card-head">
+              <div class="evidence-title">
+                <span class="bj-card-title">整改模拟</span>
+                <span class="bj-muted">只在内存里算，不落库</span>
+              </div>
+              <el-tag size="small" type="info" effect="plain">反事实试算</el-tag>
             </div>
           </template>
-          <el-form label-width="72px" size="small">
+          <el-form label-position="top" size="small">
             <el-form-item label="字段">
               <el-select v-model="rectifyForm.fieldKey" filterable style="width: 100%">
-                <el-option v-for="f in fields" :key="f.fieldKey" :label="`${f.fieldLabel || f.fieldKey}（${f.fieldKey}）`"
-                           :value="f.fieldKey" />
+                <el-option
+                  v-for="f in fields"
+                  :key="f.fieldKey"
+                  :label="`${f.fieldLabel || f.fieldKey}（${f.fieldKey}）`"
+                  :value="f.fieldKey"
+                />
               </el-select>
             </el-form-item>
             <el-form-item label="改成">
@@ -82,18 +103,33 @@
             </el-form-item>
             <el-form-item>
               <el-button type="primary" :loading="rectifying" @click="runRectify">模拟整改</el-button>
-              <el-button :disabled="!rectifyResult" @click="applyRectify">确认保存（只重算依赖规则）</el-button>
+              <el-button :disabled="!rectifyResult" @click="applyRectify">
+                确认保存（只重算依赖规则）
+              </el-button>
             </el-form-item>
           </el-form>
 
           <div v-if="rectifyResult" class="rectify">
-            <div class="rect-line">
-              局部与全量重算
-              <el-tag :type="rectifyResult.consistent ? 'success' : 'danger'" size="small">
-                {{ rectifyResult.consistent ? '一致' : '不一致' }}
-              </el-tag>
+            <div class="rectify-summary">
+              <div class="rectify-metric">
+                <span>局部 / 全量</span>
+                <el-tag :type="rectifyResult.consistent ? 'success' : 'danger'" size="small">
+                  {{ rectifyResult.consistent ? '一致' : '不一致' }}
+                </el-tag>
+              </div>
+              <div class="rectify-metric">
+                <span>已解决</span>
+                <strong>{{ rectifyResult.solved.length }}</strong>
+              </div>
+              <div class="rectify-metric">
+                <span>仍存在</span>
+                <strong>{{ rectifyResult.remaining.length }}</strong>
+              </div>
+              <div class="rectify-metric">
+                <span>新增</span>
+                <strong>{{ rectifyResult.added.length }}</strong>
+              </div>
             </div>
-            <div class="rect-line">已解决 {{ rectifyResult.solved.length }} · 仍存在 {{ rectifyResult.remaining.length }} · 新增 {{ rectifyResult.added.length }}</div>
             <div v-for="i in rectifyResult.solved" :key="'s' + i.ruleCode" class="rect-item solved">
               {{ i.ruleCode }} {{ i.ruleName }} → {{ i.statusLabel }}
             </div>
@@ -105,34 +141,47 @@
             </div>
           </div>
         </el-card>
-      </el-col>
+      </div>
 
-      <el-col :span="14">
+      <div class="bj-stack">
         <el-card shadow="never">
           <template #header>
             <div class="card-head">
-              <span>问题清单（{{ report.issues.length }}）</span>
-              <span class="hint">展开可看逐节点轨迹与条款要点</span>
+              <div class="evidence-title">
+                <span class="bj-card-title">问题清单</span>
+                <el-tag size="small" effect="plain">{{ report.issues.length }}</el-tag>
+              </div>
+              <span class="bj-muted">展开看逐节点轨迹与条款要点</span>
             </div>
           </template>
 
-          <el-table :data="report.issues" size="small" row-key="ruleCode" :expand-row-keys="expanded"
-                    @expand-change="onExpand">
+          <el-table
+            :data="report.issues"
+            size="small"
+            row-key="ruleCode"
+            :expand-row-keys="expanded"
+            empty-text="当前版本没有待处理问题"
+            @expand-change="onExpand"
+          >
             <el-table-column type="expand">
               <template #default="{ row }">
                 <div class="detail">
                   <div class="detail-block">
                     <div class="detail-title">判定轨迹</div>
                     <TraceTree v-if="row.trace" :node="row.trace" />
-                    <div v-else class="hint">无轨迹（策略结果直接给出）</div>
+                    <div v-else class="bj-muted">无轨迹（策略结果直接给出）</div>
                   </div>
                   <div class="detail-block">
                     <div class="detail-title">条款依据 · {{ row.clauseNo }}</div>
                     <div class="clause">{{ row.clauseText || '条款库未收录该条款，请核对标准正式文本' }}</div>
-                    <div class="hint">{{ row.humanText }}</div>
+                    <div class="bj-muted detail-human">{{ row.humanText }}</div>
                   </div>
                   <div class="detail-actions">
-                    <el-button v-if="row.evidenceFieldKey" size="small" @click="locate(row.evidenceFieldKey)">
+                    <el-button
+                      v-if="row.evidenceFieldKey"
+                      size="small"
+                      @click="locate(row.evidenceFieldKey)"
+                    >
                       在证据区定位 {{ row.evidenceFieldKey }}
                     </el-button>
                     <el-button size="small" @click="prefillRectify(row)">拿这条去模拟整改</el-button>
@@ -146,12 +195,12 @@
                 <div class="rule-name">{{ row.ruleName }}</div>
               </template>
             </el-table-column>
-            <el-table-column label="状态" width="88">
+            <el-table-column label="状态" width="96">
               <template #default="{ row }">
-                <span class="badge" :class="'st-' + row.status">{{ row.statusLabel }}</span>
+                <StatusBadge :status="row.status" :label="row.statusLabel" />
               </template>
             </el-table-column>
-            <el-table-column prop="clauseNo" label="条款" width="72" />
+            <el-table-column prop="clauseNo" label="条款" width="74" />
             <el-table-column label="实际 / 期望" min-width="200">
               <template #default="{ row }">
                 <div class="actual">{{ row.actualValue || '—' }}</div>
@@ -161,11 +210,14 @@
           </el-table>
         </el-card>
 
-        <el-card shadow="never" style="margin-top: 14px">
+        <el-card shadow="never">
           <template #header>
             <div class="card-head">
-              <span>换版差异 {{ diffFrom }} → {{ diffTo }}</span>
-              <div>
+              <div class="evidence-title">
+                <span class="bj-card-title">换版差异</span>
+                <span class="bj-muted">{{ diffFrom }} → {{ diffTo }}</span>
+              </div>
+              <div class="bj-toolbar__group">
                 <el-button size="small" @click="loadDiff">重新计算</el-button>
                 <el-button size="small" type="primary" plain @click="makePlan" :loading="planning">
                   生成整改清单
@@ -175,7 +227,7 @@
             </div>
           </template>
 
-          <el-table :data="diff?.items || []" size="small" max-height="260">
+          <el-table :data="diff?.items || []" size="small" max-height="260" empty-text="暂无换版差异">
             <el-table-column prop="ruleCode" label="规则" width="130" />
             <el-table-column prop="changeType" label="变化" width="100">
               <template #default="{ row }">
@@ -194,7 +246,11 @@
           </el-table>
 
           <div v-if="planItems.length" class="plan">
-            <div class="plan-title">整改清单（{{ planItems.filter(i => i.done).length }}/{{ planItems.length }} 已完成）</div>
+            <div class="plan-title">
+              整改清单
+              <span class="bj-mono">{{ planItems.filter(i => i.done).length }}/{{ planItems.length }}</span>
+              <span class="bj-muted">已完成</span>
+            </div>
             <el-table :data="planItems" size="small" max-height="240">
               <el-table-column prop="ruleCode" label="规则" width="130" />
               <el-table-column prop="action" label="动作" />
@@ -206,8 +262,8 @@
             </el-table>
           </div>
         </el-card>
-      </el-col>
-    </el-row>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -216,6 +272,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { api, download, imageUrl, type CheckReport } from '../api'
+import PageHeader from '../components/PageHeader.vue'
+import StatusBadge from '../components/StatusBadge.vue'
 import TraceTree from '../components/TraceTree.vue'
 
 const route = useRoute()
@@ -237,12 +295,12 @@ const recognition = ref<any>(null)
 const statCards = computed(() => {
   const r = report.value!
   return [
-    { key: 'total', label: '规则总数', value: r.total, cls: 'c-total' },
-    { key: 'passed', label: '已通过', value: r.passed, cls: 'c-passed' },
-    { key: 'mismatch', label: '不一致', value: r.mismatch, cls: 'c-mismatch' },
-    { key: 'needVerify', label: '需核实', value: r.needVerify, cls: 'c-verify' },
-    { key: 'insufficient', label: '信息不足', value: r.insufficient, cls: 'c-insufficient' },
-    { key: 'issues', label: '问题条目', value: r.issues.length, cls: 'c-total' }
+    { key: 'total', label: '规则总数', value: r.total, cls: '' },
+    { key: 'passed', label: '已通过', value: r.passed, cls: 'bj-stat--pass' },
+    { key: 'mismatch', label: '不一致', value: r.mismatch, cls: 'bj-stat--fail' },
+    { key: 'needVerify', label: '需核实', value: r.needVerify, cls: 'bj-stat--warn' },
+    { key: 'insufficient', label: '信息不足', value: r.insufficient, cls: 'bj-stat--muted' },
+    { key: 'issues', label: '问题条目', value: r.issues.length, cls: '' }
   ]
 })
 
@@ -382,51 +440,229 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.page { display: flex; flex-direction: column; gap: 14px; }
-.head { display: flex; justify-content: space-between; align-items: flex-end; }
-.title { font-size: 18px; font-weight: 600; }
-.sub { color: #909399; font-size: 12px; margin-top: 4px; }
-.head-actions { display: flex; gap: 8px; align-items: center; }
-.notice { border-radius: 8px; }
-.card-head { display: flex; justify-content: space-between; align-items: center; }
-.stats { margin-top: 2px; }
-.stat { border-radius: 10px; padding: 12px; text-align: center; background: #f6f7f9; border: 1px solid #ebeef5; }
-.stat .num { font-size: 22px; font-weight: 700; }
-.stat .label { font-size: 12px; color: #606266; margin-top: 2px; }
-.c-passed { background: #f0f9eb; border-color: #e1f3d8; }
-.c-passed .num { color: #529b2e; }
-.c-mismatch { background: #fef0f0; border-color: #fde2e2; }
-.c-mismatch .num { color: #c45656; }
-.c-verify { background: #fdf6ec; border-color: #faecd8; }
-.c-verify .num { color: #b88230; }
-.c-insufficient { background: #f4f4f5; }
-.c-insufficient .num { color: #73767a; }
-.stage { position: relative; width: 100%; aspect-ratio: 5 / 7; background: #fafafa; border: 1px dashed #dcdfe6; border-radius: 8px; overflow: hidden; }
-.shot { width: 100%; height: 100%; object-fit: contain; }
-.schematic { padding: 8px; }
-.schematic-note { position: absolute; left: 8px; right: 8px; bottom: 8px; font-size: 11px; color: #a8abb2; }
-.box { position: absolute; border: 1px solid rgba(64, 158, 255, .55); background: rgba(64, 158, 255, .08); border-radius: 3px; transition: all .15s; }
-.box.active { border-color: #f56c6c; background: rgba(245, 108, 108, .15); box-shadow: 0 0 0 2px rgba(245, 108, 108, .2); }
-.box-tag { position: absolute; left: 0; top: -16px; font-size: 10px; color: #409eff; white-space: nowrap; }
-.detail { padding: 8px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
-.detail-title { font-weight: 600; font-size: 13px; margin-bottom: 6px; }
-.clause { background: #f7f8fa; border-left: 3px solid #409eff; padding: 8px 10px; font-size: 12px; line-height: 1.7; }
-.detail-actions { display: flex; gap: 8px; }
-.rule-code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: #303133; }
-.rule-name { font-size: 12px; color: #606266; margin-top: 2px; }
-.actual { font-size: 12px; word-break: break-all; }
-.expected { font-size: 11px; color: #909399; margin-top: 2px; }
-.badge { padding: 2px 8px; border-radius: 10px; font-size: 12px; }
-.st-PASSED { background: #f0f9eb; color: #529b2e; }
-.st-MISMATCH { background: #fef0f0; color: #c45656; }
-.st-NEED_VERIFY { background: #fdf6ec; color: #b88230; }
-.st-INSUFFICIENT { background: #f4f4f5; color: #73767a; }
-.rectify { border-top: 1px dashed #ebeef5; padding-top: 10px; font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
-.rect-line { color: #606266; }
-.rect-item { color: #909399; }
-.rect-item.solved { color: #529b2e; }
-.rect-item.added { color: #c45656; }
-.plan { margin-top: 12px; }
-.plan-title { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
-.hint { color: #909399; font-size: 12px; }
+.report-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.evidence-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.evidence-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 9px;
+  color: var(--bj-ink-3);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 10px;
+}
+
+.evidence-hint {
+  margin-top: 4px;
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  overflow: hidden;
+  background: #f8fafb;
+  border: 1px dashed var(--bj-line-strong);
+  border-radius: 9px;
+}
+
+.shot {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.schematic {
+  padding: 8px;
+}
+
+.schematic-note {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  left: 8px;
+  color: var(--bj-ink-3);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.box {
+  position: absolute;
+  border: 1px solid rgba(15, 118, 110, 0.55);
+  background: rgba(15, 118, 110, 0.08);
+  border-radius: 3px;
+  transition: all 0.15s ease;
+}
+
+.box.active {
+  border-color: var(--bj-danger);
+  background: rgba(180, 35, 24, 0.12);
+  box-shadow: 0 0 0 2px rgba(180, 35, 24, 0.18);
+}
+
+.box-tag {
+  position: absolute;
+  top: -16px;
+  left: 0;
+  color: var(--bj-primary);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.box.active .box-tag {
+  color: var(--bj-danger);
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px 16px 16px;
+}
+
+.detail-block {
+  min-width: 0;
+}
+
+.detail-title {
+  margin-bottom: 6px;
+  color: var(--bj-ink);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.clause {
+  padding: 9px 11px;
+  color: var(--bj-ink-2);
+  font-size: 11px;
+  line-height: 1.75;
+  background: var(--bj-surface-muted);
+  border-left: 3px solid var(--bj-primary);
+  border-radius: 0 6px 6px 0;
+}
+
+.detail-human {
+  margin-top: 5px;
+}
+
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rule-code {
+  color: var(--bj-ink);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.rule-name {
+  margin-top: 2px;
+  color: var(--bj-ink-3);
+  font-size: 11px;
+}
+
+.actual {
+  color: var(--bj-ink-2);
+  font-size: 11px;
+  line-height: 1.55;
+  word-break: break-all;
+}
+
+.expected {
+  margin-top: 2px;
+  color: var(--bj-ink-3);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.rectify {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 12px;
+  margin-top: 4px;
+  border-top: 1px dashed var(--bj-line);
+}
+
+.rectify-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.rectify-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 8px;
+  color: var(--bj-ink-3);
+  font-size: 10px;
+  background: var(--bj-surface-muted);
+  border: 1px solid var(--bj-line);
+  border-radius: 6px;
+}
+
+.rectify-metric strong {
+  color: var(--bj-ink);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 14px;
+}
+
+.rect-item {
+  color: var(--bj-ink-3);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.rect-item.solved {
+  color: var(--bj-success);
+}
+
+.rect-item.added {
+  color: var(--bj-danger);
+}
+
+.plan {
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px dashed var(--bj-line);
+}
+
+.plan-title {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin-bottom: 7px;
+  color: var(--bj-ink);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+@media (max-width: 1180px) {
+  .report-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .rectify-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 </style>

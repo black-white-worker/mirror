@@ -1,40 +1,67 @@
 <template>
   <div class="page">
-    <el-row :gutter="16">
-      <el-col :span="11">
-        <el-card shadow="never">
-          <template #header>
-            <div class="card-head">
-              <span>规则库（{{ rules.length }}）</span>
-              <el-radio-group v-model="version" size="small" @change="loadRules">
-                <el-radio-button value="">全部</el-radio-button>
-                <el-radio-button value="2011">2011</el-radio-button>
-                <el-radio-button value="2025">2025</el-radio-button>
-              </el-radio-group>
-            </div>
-          </template>
-          <el-table :data="rules" size="small" height="520" highlight-current-row @current-change="pickRule">
-            <el-table-column prop="ruleCode" label="编号" width="122" />
-            <el-table-column prop="ruleName" label="名称" />
-            <el-table-column prop="clauseNo" label="条款" width="66" />
-            <el-table-column label="状态" width="66">
-              <template #default="{ row }">
-                <el-tag size="small" :type="row.enabled ? 'success' : 'info'">
-                  {{ row.enabled ? '启用' : '停用' }}
-                </el-tag>
-              </template>
-            </el-table-column>
-          </el-table>
-        </el-card>
-      </el-col>
+    <PageHeader
+      kicker="RULE LAB"
+      title="规则实验室"
+      description="看清一条规则的条件树，在真实标签上解释执行，再用沙箱验证草稿会影响哪些结论。规则改动与历史报告解耦。"
+    >
+      <template #actions>
+        <el-tag effect="plain">只读条件树</el-tag>
+        <el-tag type="warning" effect="plain">草稿只算不落库</el-tag>
+      </template>
+    </PageHeader>
 
-      <el-col :span="13">
-        <el-card shadow="never" v-if="current">
+    <div class="lab-layout">
+      <el-card shadow="never">
+        <template #header>
+          <div class="card-head">
+            <div class="lab-card-title">
+              <span class="bj-card-title">规则库</span>
+              <el-tag size="small" effect="plain">{{ rules.length }}</el-tag>
+            </div>
+            <el-radio-group v-model="version" size="small" @change="loadRules">
+              <el-radio-button value="">全部</el-radio-button>
+              <el-radio-button value="2011">2011</el-radio-button>
+              <el-radio-button value="2025">2025</el-radio-button>
+            </el-radio-group>
+          </div>
+        </template>
+        <el-table
+          :data="rules"
+          size="small"
+          height="540"
+          highlight-current-row
+          empty-text="没有匹配的规则"
+          @current-change="pickRule"
+        >
+          <el-table-column prop="ruleCode" label="编号" width="122" />
+          <el-table-column prop="ruleName" label="名称" min-width="150" />
+          <el-table-column prop="clauseNo" label="条款" width="66" />
+          <el-table-column label="状态" width="72">
+            <template #default="{ row }">
+              <el-tag size="small" :type="row.enabled ? 'success' : 'info'">
+                {{ row.enabled ? '启用' : '停用' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+        </el-table>
+        <div class="bj-muted lab-table-note">点一行查看条件树；切换版本不会改动历史报告。</div>
+      </el-card>
+
+      <div class="bj-stack">
+        <el-card v-if="current" shadow="never">
           <template #header>
             <div class="card-head">
-              <span>{{ current.ruleCode }} · {{ current.ruleName }}</span>
-              <el-switch :model-value="!!current.enabled" active-text="启用" size="small"
-                         @change="(v:any) => toggle(v)" />
+              <div class="lab-card-title">
+                <span class="bj-card-title">{{ current.ruleCode }}</span>
+                <span class="rule-title">{{ current.ruleName }}</span>
+              </div>
+              <el-switch
+                :model-value="!!current.enabled"
+                active-text="启用"
+                size="small"
+                @change="(v:any) => toggle(v)"
+              />
             </div>
           </template>
 
@@ -43,60 +70,80 @@
             <el-tag size="small" type="info">{{ current.standardVersion }} 版</el-tag>
             <el-tag size="small">{{ current.severity }}</el-tag>
             <el-tag size="small" type="warning">{{ current.actionLevel }}</el-tag>
-            <span class="hint">条款 {{ current.clauseNo }}</span>
+            <span class="bj-muted">条款 {{ current.clauseNo }}</span>
           </div>
 
-          <div class="sec-title">条款要点</div>
+          <div class="bj-section-title detail-section">条款要点</div>
           <div class="clause">{{ clauseText }}</div>
 
-          <div class="sec-title">条件树（只读）</div>
-          <pre class="code">{{ pretty(current.condition) }}</pre>
+          <div class="bj-section-title detail-section">条件树（只读）</div>
+          <pre class="bj-code condition-code">{{ pretty(current.condition) }}</pre>
 
-          <div class="sec-title">拿真实标签跑一遍</div>
+          <div class="bj-section-title detail-section">拿真实标签跑一遍</div>
           <div class="explain-bar">
-            <el-select v-model="labelId" placeholder="选一个标签" size="small" style="width: 240px" filterable>
-              <el-option v-for="l in labels" :key="l.id" :label="`${l.labelNo} ${l.productName}`" :value="l.id" />
+            <el-select
+              v-model="labelId"
+              placeholder="选一个标签"
+              size="small"
+              style="width: 240px"
+              filterable
+            >
+              <el-option
+                v-for="l in labels"
+                :key="l.id"
+                :label="`${l.labelNo} ${l.productName}`"
+                :value="l.id"
+              />
             </el-select>
             <el-button size="small" type="primary" :disabled="!labelId" @click="runExplain">执行</el-button>
-            <span v-if="explained" class="hint">
-              结果 {{ explained.status }} · {{ explained.seconds ?? '-' }}s
+            <span v-if="explained" class="explain-result">
+              <StatusBadge :status="explained.status" :label="explained.statusLabel || explained.status" />
+              <span class="bj-mono">{{ explained.seconds ?? '-' }}s</span>
             </span>
           </div>
-          <TraceTree v-if="explained && explained.trace" :node="explained.trace" class="trace" />
+          <TraceTree v-if="explained && explained.trace" :node="explained.trace" class="trace-box" />
         </el-card>
 
-        <el-card shadow="never" v-else style="height: 200px">
-          <div class="hint" style="padding: 20px 0">左侧选一条规则，看条件树和条款依据。</div>
+        <el-card v-else shadow="never">
+          <div class="bj-empty">左侧选一条规则，查看条件树和条款依据。</div>
         </el-card>
-      </el-col>
-    </el-row>
+      </div>
+    </div>
 
     <el-card shadow="never">
       <template #header>
         <div class="card-head">
-          <span>规则沙箱</span>
-          <span class="hint">草稿只算不落库；发布新增版本、不动旧版本；回滚只切启用状态</span>
+          <div class="lab-card-title">
+            <span class="bj-card-title">规则沙箱</span>
+            <el-tag size="small" type="info" effect="plain">JSON 草稿</el-tag>
+          </div>
+          <span class="bj-muted">发布新增版本、不动旧版本；回滚只切启用状态</span>
         </div>
       </template>
 
-      <div class="sandbox">
+      <div class="sandbox-layout">
         <el-input v-model="draft" type="textarea" :rows="14" class="draft" spellcheck="false" />
         <div class="sandbox-side">
           <el-button type="primary" :loading="running" @click="runSandbox">在全量标签上试算</el-button>
           <el-button :disabled="!run" type="success" plain @click="publish">发布为草稿版本</el-button>
           <el-button :disabled="!run" plain @click="rollback">回滚这次发布</el-button>
-          <div class="hint" style="margin-top: 8px">
-            草稿里的 condition 就是线上规则用的条件树结构，改完先试算，看有多少标签结论翻转。
+          <div class="bj-note sandbox-note">
+            草稿里的 condition 就是线上规则用的条件树结构。改完先试算，观察有多少标签结论翻转。
           </div>
         </div>
       </div>
 
       <div v-if="run" class="run">
         <div class="run-head">
-          runId {{ run.runId }} · 影响 {{ run.affectedLabels }} 个标签 · 新增 {{ run.added }} · 消失
-          {{ run.disappeared }} · 翻转 {{ run.changed }}
+          <span class="run-id">RUN {{ run.runId }}</span>
+          <div class="run-metrics">
+            <span>影响 <strong>{{ run.affectedLabels }}</strong> 个标签</span>
+            <span>新增 <strong class="added">{{ run.added }}</strong></span>
+            <span>消失 <strong class="removed">{{ run.disappeared }}</strong></span>
+            <span>翻转 <strong class="changed">{{ run.changed }}</strong></span>
+          </div>
         </div>
-        <el-table :data="run.items" size="small" max-height="300">
+        <el-table :data="run.items" size="small" max-height="300" empty-text="这次试算没有产生结论变化">
           <el-table-column prop="labelNo" label="标签" width="92" />
           <el-table-column prop="ruleCode" label="规则" width="122" />
           <el-table-column prop="changeType" label="变化" width="96" />
@@ -115,8 +162,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { api } from '../api'
+import PageHeader from '../components/PageHeader.vue'
+import StatusBadge from '../components/StatusBadge.vue'
 import TraceTree from '../components/TraceTree.vue'
+import { api } from '../api'
 
 const version = ref('2025')
 const rules = ref<any[]>([])
@@ -219,20 +268,183 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.page { display: flex; flex-direction: column; gap: 14px; }
-.card-head { display: flex; justify-content: space-between; align-items: center; }
-.meta { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
-.sec-title { font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
-.clause { background: #f7f8fa; border-left: 3px solid #409eff; padding: 8px 10px; font-size: 12px; line-height: 1.7; }
-.code { background: #1e1e1e; color: #d4d4d4; padding: 10px 12px; border-radius: 6px; font-size: 12px;
-  line-height: 1.6; max-height: 260px; overflow: auto; margin: 0; }
-.explain-bar { display: flex; gap: 8px; align-items: center; }
-.trace { margin-top: 10px; max-height: 240px; overflow: auto; }
-.sandbox { display: flex; gap: 14px; }
-.draft { flex: 1; }
-.draft :deep(textarea) { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
-.sandbox-side { width: 240px; display: flex; flex-direction: column; gap: 8px; }
-.run { margin-top: 12px; }
-.run-head { font-size: 12px; color: #606266; margin-bottom: 8px; }
-.hint { color: #909399; font-size: 12px; }
+.lab-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.lab-card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rule-title {
+  overflow: hidden;
+  max-width: 320px;
+  color: var(--bj-ink-3);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lab-table-note {
+  margin-top: 8px;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.detail-section {
+  margin: 15px 0 7px;
+}
+
+.clause {
+  padding: 9px 11px;
+  color: var(--bj-ink-2);
+  font-size: 11px;
+  line-height: 1.75;
+  background: var(--bj-surface-muted);
+  border-left: 3px solid var(--bj-primary);
+  border-radius: 0 6px 6px 0;
+}
+
+.condition-code {
+  max-height: 260px;
+  margin: 0;
+}
+
+.explain-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.explain-result {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.trace-box {
+  max-height: 240px;
+  padding: 8px 10px;
+  margin-top: 10px;
+  overflow: auto;
+  background: var(--bj-surface-muted);
+  border: 1px solid var(--bj-line);
+  border-radius: 8px;
+}
+
+.sandbox-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 248px;
+  gap: 14px;
+}
+
+.draft :deep(.el-textarea__inner) {
+  color: #dbe7f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.7;
+  background: #0e1b28;
+  border-color: #1d3042;
+  box-shadow: 0 0 0 1px #1d3042 inset;
+}
+
+.sandbox-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sandbox-side .el-button {
+  width: 100%;
+  margin-left: 0;
+}
+
+.sandbox-note {
+  margin-top: 2px;
+  font-size: 11px;
+}
+
+.run {
+  padding-top: 14px;
+  margin-top: 14px;
+  border-top: 1px dashed var(--bj-line);
+}
+
+.run-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.run-id {
+  color: var(--bj-primary);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.run-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: var(--bj-ink-3);
+  font-size: 11px;
+}
+
+.run-metrics strong {
+  margin-left: 2px;
+  color: var(--bj-ink);
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+.run-metrics .added {
+  color: var(--bj-danger);
+}
+
+.run-metrics .removed {
+  color: var(--bj-success);
+}
+
+.run-metrics .changed {
+  color: var(--bj-warning);
+}
+
+@media (max-width: 1100px) {
+  .lab-layout,
+  .sandbox-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .sandbox-side {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .sandbox-note {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .sandbox-side {
+    grid-template-columns: 1fr;
+  }
+}
 </style>

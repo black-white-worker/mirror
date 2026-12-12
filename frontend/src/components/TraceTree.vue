@@ -40,15 +40,57 @@ function short(v: any) {
 </script>
 
 <style scoped>
-.trace-node { border-left: 2px solid #e4e7ed; padding-left: 10px; margin: 6px 0; }
-.trace-node.is-true { border-left-color: #67c23a; }
-.trace-node.is-false { border-left-color: #f56c6c; }
-.trace-node.is-unknown { border-left-color: #e6a23c; }
-.trace-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; }
-.op { font-family: ui-monospace, Consolas, monospace; font-weight: 600; color: #303133; }
-.field { color: #409eff; }
-.actual { color: #606266; }
-.expected { color: #909399; }
-.msg { color: #b88230; }
-.trace-children { margin-left: 6px; }
+.trace-node {
+  padding: 7px 0 7px 11px;
+  margin: 5px 0;
+  border-left: 2px solid var(--bj-line);
+}
+
+.trace-node.is-true {
+  border-left-color: var(--bj-success);
+}
+
+.trace-node.is-false {
+  border-left-color: var(--bj-danger);
+}
+
+.trace-node.is-unknown {
+  border-left-color: var(--bj-warning);
+}
+
+.trace-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+  color: var(--bj-ink-2);
+  font-size: 11px;
+}
+
+.op {
+  color: var(--bj-ink-2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 600;
+}
+
+.field {
+  color: var(--bj-primary);
+  font-weight: 600;
+}
+
+.actual {
+  color: var(--bj-ink-2);
+}
+
+.expected {
+  color: var(--bj-ink-3);
+}
+
+.msg {
+  color: var(--bj-warning);
+}
+
+.trace-children {
+  margin-left: 6px;
+}
 </style>
