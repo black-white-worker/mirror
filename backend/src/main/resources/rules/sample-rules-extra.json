@@ -1,0 +1,275 @@
+[
+  {
+    "ruleCode": "BJ-NAME-001",
+    "ruleName": "食品名称应反映真实属性",
+    "standardCode": "GB 7718",
+    "standardVersion": "2011,2025",
+    "clauseNo": "4.1",
+    "categoryScope": "糕点,饮料",
+    "checkType": "TEXT",
+    "measurementBasis": "NONE",
+    "severity": "ERROR",
+    "actionLevel": "MUST_FIX",
+    "expectedDesc": "标签上应有能反映真实属性的食品名称",
+    "humanText": "名称不能只写商标名，要让消费者看出这是饼干还是饮料",
+    "evidenceRef": "CASE-NAME-001",
+    "version": 1,
+    "bindings": ["2011", "2025"],
+    "condition": {
+      "type": "CONDITION",
+      "op": "EXISTS",
+      "field": "food_name",
+      "note": "食品名称"
+    }
+  },
+  {
+    "ruleCode": "BJ-NET-001",
+    "ruleName": "净含量与计量单位齐全",
+    "standardCode": "GB 7718",
+    "standardVersion": "2011,2025",
+    "clauseNo": "4.1.5",
+    "categoryScope": "糕点,饮料",
+    "checkType": "FORMAT",
+    "measurementBasis": "NONE",
+    "severity": "ERROR",
+    "actionLevel": "MUST_FIX",
+    "expectedDesc": "净含量应有数值与法定计量单位（g / mL 等）",
+    "humanText": "净含量要写成“200g”“500mL”这样，不能只写数字",
+    "evidenceRef": "CASE-NET-001",
+    "version": 1,
+    "bindings": ["2011", "2025"],
+    "condition": {
+      "type": "CONDITION",
+      "op": "REGEX",
+      "field": "net_content",
+      "value": "\\d+\\s*(g|kg|mL|ml|L|克|千克|毫升|升)",
+      "note": "净含量含单位"
+    }
+  },
+  {
+    "ruleCode": "BJ-MFR-001",
+    "ruleName": "生产者名称、地址、联系方式",
+    "standardCode": "GB 7718",
+    "standardVersion": "2011,2025",
+    "clauseNo": "4.1.6",
+    "categoryScope": "糕点,饮料",
+    "checkType": "TEXT",
+    "measurementBasis": "NONE",
+    "severity": "ERROR",
+    "actionLevel": "MUST_FIX",
+    "expectedDesc": "应标示依法登记注册的生产者名称、地址和联系方式",
+    "humanText": "出问题时得找得到人，生产者名称与联系方式缺一不可",
+    "evidenceRef": "CASE-MFR-001",
+    "version": 1,
+    "bindings": ["2011", "2025"],
+    "condition": {
+      "type": "CONDITION",
+      "op": "EXISTS",
+      "field": "manufacturer",
+      "note": "生产者信息"
+    }
+  },
+  {
+    "ruleCode": "BJ-SC-001",
+    "ruleName": "生产许可证编号格式为 SC + 14 位数字",
+    "standardCode": "GB 7718",
+    "standardVersion": "2011,2025",
+    "clauseNo": "4.1.6",
+    "categoryScope": "糕点,饮料",
+    "checkType": "FORMAT",
+    "measurementBasis": "NONE",
+    "severity": "ERROR",
+    "actionLevel": "MUST_FIX",
+    "expectedDesc": "SC 开头 + 14 位阿拉伯数字",
+    "humanText": "许可证号少一位就是印错了，这类错在包装上最常见",
+    "evidenceRef": "CASE-SC-001",
+    "version": 1,
+    "bindings": ["2011", "2025"],
+    "condition": {
+      "type": "CONDITION",
+      "op": "REGEX",
+      "field": "sc_code",
+      "value": "^SC\\d{14}$",
+      "note": "SC + 14 位"
+    }
+  },
+  {
+    "ruleCode": "BJ-STO-001",
+    "ruleName": "贮存条件必须标示",
+    "standardCode": "GB 7718",
+    "standardVersion": "2011,2025",
+    "clauseNo": "4.1.9",
+    "categoryScope": "糕点,饮料",
+    "checkType": "TEXT",
+    "measurementBasis": "NONE",
+    "severity": "WARN",
+    "actionLevel": "SHOULD_FIX",
+    "expectedDesc": "应标示贮存条件（常温、阴凉干燥处、冷藏等）",
+    "humanText": "没写贮存条件的，运输和货架环节容易出问题",
+    "evidenceRef": "CASE-STO-001",
+    "version": 1,
+    "bindings": ["2011", "2025"],
+    "condition": {
+      "type": "CONDITION",
+      "op": "EXISTS",
+      "field": "storage_condition",
+      "note": "贮存条件"
+    }
+  },
+  {
+    "ruleCode": "BJ-STD-001",
+    "ruleName": "标示执行标准号",
+    "standardCode": "GB 7718-2025",
+    "standardVersion": "2025",
+    "clauseNo": "4.1.7",
+    "categoryScope": "糕点,饮料",
+    "checkType": "TEXT",
+    "measurementBasis": "NONE",
+    "severity": "WARN",
+    "actionLevel": "SHOULD_FIX",
+    "expectedDesc": "应标示产品执行的标准号",
+    "humanText": "执行标准号是判定产品类别的依据，缺了不好核",
+    "evidenceRef": "CASE-STD-001",
+    "version": 1,
+    "bindings": ["2025"],
+    "condition": {
+      "type": "CONDITION",
+      "op": "EXISTS",
+      "field": "standard_no",
+      "note": "执行标准号"
+    }
+  },
+  {
+    "ruleCode": "BJ-ING-001",
+    "ruleName": "复配配料必须展开标示",
+    "standardCode": "GB 7718-2025",
+    "standardVersion": "2025",
+    "clauseNo": "4.2",
+    "categoryScope": "糕点,饮料",
+    "checkType": "TEXT",
+    "measurementBasis": "NONE",
+    "severity": "WARN",
+    "actionLevel": "SHOULD_FIX",
+    "expectedDesc": "出现“复配”字样的配料，应在其后用括号展开原始配料",
+    "humanText": "写“复配乳化剂”就要在括号里把组成写清楚，不能只写一个总称",
+    "evidenceRef": "CASE-ING-001",
+    "version": 1,
+    "bindings": ["2025"],
+    "condition": {
+      "type": "GROUP",
+      "op": "NOT",
+      "note": "出现复配但后面没有括号展开即为不一致",
+      "children": [
+        {
+          "type": "GROUP",
+          "op": "AND",
+          "children": [
+            {"type": "CONDITION", "op": "CONTAINS", "field": "ingredient_text", "value": "复配", "note": "存在复配配料"},
+            {
+              "type": "GROUP",
+              "op": "NOT",
+              "children": [
+                {"type": "CONDITION", "op": "REGEX", "field": "ingredient_text", "value": "复配[^（(]{0,12}[（(]", "note": "复配后跟括号"}
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "ruleCode": "BJ-ADD-001",
+    "ruleName": "使用食品添加剂应有引导词",
+    "standardCode": "GB 7718-2025",
+    "standardVersion": "2025",
+    "clauseNo": "4.2",
+    "categoryScope": "糕点,饮料",
+    "checkType": "TEXT",
+    "measurementBasis": "NONE",
+    "severity": "WARN",
+    "actionLevel": "SHOULD_FIX",
+    "expectedDesc": "配料表中出现食品添加剂时，应以“食品添加剂”为引导词集中标示",
+    "humanText": "配料里用了柠檬酸、碳酸氢钠这类，要写“食品添加剂（…）”把范围点明",
+    "evidenceRef": "CASE-ADD-001",
+    "version": 1,
+    "bindings": ["2025"],
+    "condition": {
+      "type": "GROUP",
+      "op": "NOT",
+      "note": "有添加剂但无引导词即为不一致",
+      "children": [
+        {
+          "type": "GROUP",
+          "op": "AND",
+          "children": [
+            {"type": "CONDITION", "op": "REGEX", "field": "ingredient_text", "value": "(碳酸氢钠|柠檬酸|山梨酸钾|苯甲酸钠|阿斯巴甜|食用香精|卡拉胶|单硬脂酸甘油酯)", "note": "命中常见添加剂"},
+            {
+              "type": "GROUP",
+              "op": "NOT",
+              "children": [
+                {"type": "CONDITION", "op": "CONTAINS", "field": "ingredient_text", "value": "食品添加剂", "note": "有引导词"}
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "ruleCode": "BJ-CLM-002",
+    "ruleName": "“无糖/0 糖”声称须满足含量要求",
+    "standardCode": "GB 28050-2025",
+    "standardVersion": "2025",
+    "clauseNo": "4.6",
+    "categoryScope": "糕点,饮料",
+    "checkType": "NUMERIC",
+    "measurementBasis": "PER_100G",
+    "severity": "ERROR",
+    "actionLevel": "MUST_FIX",
+    "expectedDesc": "声称无糖或 0 糖时，糖含量应 ≤ 0.5g/100g（100mL）",
+    "humanText": "包装上写“0 糖”，营养成分表里的糖就得≤0.5，否则属于声称与含量矛盾",
+    "evidenceRef": "CASE-CLM-002",
+    "version": 1,
+    "bindings": ["2025"],
+    "condition": {
+      "type": "GROUP",
+      "op": "NOT",
+      "note": "声称了但糖超标即为不一致",
+      "children": [
+        {
+          "type": "GROUP",
+          "op": "AND",
+          "children": [
+            {"type": "CONDITION", "op": "EXISTS", "field": "emphasis_claim", "note": "没写声称就不用管这条"},
+            {"type": "CONDITION", "op": "REGEX", "field": "emphasis_claim", "value": "(无糖|0糖|零糖)", "note": "存在无糖声称"},
+            {"type": "CONDITION", "op": "GT", "field": "sugar", "value": "0.5", "unit": "g", "note": "糖含量上限"}
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "ruleCode": "BJ-NUT-007",
+    "ruleName": "营养成分表标注每 100g / 100mL 基准",
+    "standardCode": "GB 28050-2025",
+    "standardVersion": "2025",
+    "clauseNo": "4.1",
+    "categoryScope": "糕点,饮料",
+    "checkType": "FORMAT",
+    "measurementBasis": "PER_100G",
+    "severity": "WARN",
+    "actionLevel": "SHOULD_FIX",
+    "expectedDesc": "营养成分表应注明“每 100g”或“每 100mL”",
+    "humanText": "不写基准，NRV% 就算得出来也没法核",
+    "evidenceRef": "CASE-NUT-007",
+    "version": 1,
+    "bindings": ["2025"],
+    "condition": {
+      "type": "CONDITION",
+      "op": "REGEX",
+      "field": "nutrition_basis",
+      "value": "(每|/)\\s*100\\s*(g|克|mL|ml|毫升)",
+      "note": "每 100g / 100mL"
+    }
+  }
+]

@@ -1,0 +1,27 @@
+# Java / Maven
+target/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# 运行数据与配置
+.env
+data/
+logs/
+.devdb/
+*.log
+
+# 系统
+.DS_Store
+Thumbs.db

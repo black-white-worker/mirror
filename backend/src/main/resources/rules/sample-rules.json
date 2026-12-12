@@ -1,0 +1,303 @@
+[
+  {
+    "ruleCode": "BJ-NUT-001",
+    "ruleName": "营养标签强制标示项齐全（2011 版 1+4）",
+    "standardCode": "GB 28050-2011",
+    "standardVersion": "2011",
+    "clauseNo": "4.1",
+    "categoryScope": "糕点,饮料",
+    "checkType": "COMBINE",
+    "measurementBasis": "PER_100G",
+    "severity": "ERROR",
+    "actionLevel": "MUST_FIX",
+    "expectedDesc": "能量、蛋白质、脂肪、碳水化合物、钠共 5 项",
+    "humanText": "2011 版营养成分表至少要标能量、蛋白质、脂肪、碳水化合物、钠这 5 项",
+    "evidenceRef": "CASE-NUT-001",
+    "version": 1,
+    "bindings": ["2011"],
+    "condition": {
+      "type": "GROUP",
+      "op": "AND",
+      "note": "1+4 必标项齐全",
+      "children": [
+        {"type": "CONDITION", "op": "EXISTS", "field": "energy", "note": "能量"},
+        {"type": "CONDITION", "op": "EXISTS", "field": "protein", "note": "蛋白质"},
+        {"type": "CONDITION", "op": "EXISTS", "field": "fat", "note": "脂肪"},
+        {"type": "CONDITION", "op": "EXISTS", "field": "carbohydrate", "note": "碳水化合物"},
+        {"type": "CONDITION", "op": "EXISTS", "field": "sodium", "note": "钠"}
+      ]
+    }
+  },
+  {
+    "ruleCode": "BJ-NUT-001",
+    "ruleName": "营养标签强制标示项齐全（2025 版 1+6）",
+    "standardCode": "GB 28050-2025",
+    "standardVersion": "2025",
+    "clauseNo": "4.1",
+    "categoryScope": "糕点,饮料",
+    "checkType": "COMBINE",
+    "measurementBasis": "PER_100G",
+    "severity": "ERROR",
+    "actionLevel": "MUST_FIX",
+    "expectedDesc": "能量、蛋白质、脂肪、碳水化合物、钠、糖、饱和脂肪共 7 项",
+    "humanText": "2025 版把“1+4”扩成“1+6”，糖和饱和脂肪必须出现在营养成分表里",
+    "evidenceRef": "CASE-NUT-002",
+    "version": 2,
+    "bindings": ["2025"],
+    "condition": {
+      "type": "GROUP",
+      "op": "AND",
+      "note": "1+6 必标项齐全",
+      "children": [
+        {"type": "CONDITION", "op": "EXISTS", "field": "energy", "note": "能量"},
+        {"type": "CONDITION", "op": "EXISTS", "field": "protein", "note": "蛋白质"},
+        {"type": "CONDITION", "op": "EXISTS", "field": "fat", "note": "脂肪"},
+        {"type": "CONDITION", "op": "EXISTS", "field": "carbohydrate", "note": "碳水化合物"},
+        {"type": "CONDITION", "op": "EXISTS", "field": "sodium", "note": "钠"},
+        {"type": "CONDITION", "op": "EXISTS", "field": "sugar", "note": "糖（新增）"},
+        {"type": "CONDITION", "op": "EXISTS", "field": "saturated_fat", "note": "饱和脂肪（新增）"}
+      ]
+    }
+  },
+  {
+    "ruleCode": "BJ-NUT-003",
+    "ruleName": "饱和脂肪 NRV% 与含量一致",
+    "standardCode": "GB 28050-2025",
+    "standardVersion": "2025",
+    "clauseNo": "4.2",
+    "categoryScope": "糕点,饮料",
+    "checkType": "NUMERIC",
+    "measurementBasis": "PER_100G",
+    "severity": "WARN",
+    "actionLevel": "SHOULD_FIX",
+    "expectedDesc": "NRV% = 饱和脂肪含量 / 20g × 100%，按修约到整数比较",
+    "humanText": "饱和脂肪的 NRV% 要等于含量除以 20g，允许 1 个百分点内的修约误差",
+    "evidenceRef": "CASE-NUT-003",
+    "version": 1,
+    "bindings": ["2025"],
+    "condition": {
+      "type": "STRATEGY",
+      "strategy": "NRV",
+      "field": "saturated_fat",
+      "note": "NRV 参考值 20g"
+    }
+  },
+  {
+    "ruleCode": "BJ-NUT-004",
+    "ruleName": "能量值与三大营养素换算一致",
+    "standardCode": "GB 28050",
+    "standardVersion": "2011,2025",
+    "clauseNo": "附录A",
+    "categoryScope": "糕点,饮料",
+    "checkType": "NUMERIC",
+    "measurementBasis": "PER_100G",
+    "severity": "WARN",
+    "actionLevel": "SHOULD_FIX",
+    "expectedDesc": "能量 ≈ 蛋白质×17 + 脂肪×37 + 碳水化合物×17（kJ），允差 ±20%",
+    "humanText": "标的能量要和蛋白质、脂肪、碳水算出来的值对得上，偏差超过 20% 就是抄错了",
+    "evidenceRef": "CASE-NUT-004",
+    "version": 1,
+    "bindings": ["2011", "2025"],
+    "condition": {
+      "type": "STRATEGY",
+      "strategy": "ENERGY",
+      "field": "energy",
+      "note": "系数 17/37/17 kJ/g"
+    }
+  },
+  {
+    "ruleCode": "BJ-NUT-005",
+    "ruleName": "钠 NRV% 与含量一致（2011 版口径）",
+    "standardCode": "GB 28050-2011",
+    "standardVersion": "2011",
+    "clauseNo": "4.2",
+    "categoryScope": "糕点,饮料",
+    "checkType": "NUMERIC",
+    "measurementBasis": "PER_100G",
+    "severity": "INFO",
+    "actionLevel": "SUGGEST",
+    "expectedDesc": "NRV% = 钠含量 / 2000mg × 100%",
+    "humanText": "钠的 NRV% 按 2000mg 折算，2025 版改为统一口径后该条不再单独判定",
+    "evidenceRef": "CASE-NUT-005",
+    "version": 1,
+    "bindings": ["2011"],
+    "condition": {
+      "type": "STRATEGY",
+      "strategy": "NRV",
+      "field": "sodium",
+      "note": "NRV 参考值 2000mg"
+    }
+  },
+  {
+    "ruleCode": "BJ-ALG-001",
+    "ruleName": "配料表禁用“零添加/不添加”类用语",
+    "standardCode": "GB 7718-2025",
+    "standardVersion": "2025",
+    "clauseNo": "4.4",
+    "categoryScope": "糕点,饮料",
+    "checkType": "TEXT",
+    "measurementBasis": "NONE",
+    "severity": "ERROR",
+    "actionLevel": "MUST_FIX",
+    "expectedDesc": "配料表与正面声称不得出现“零添加”“不添加”“不使用”及同义语",
+    "humanText": "2025 版禁止“零添加/不添加/不使用”这类用语，实施日前生产的产品也自 2027-03-16 起不得继续销售",
+    "evidenceRef": "CASE-ALG-001",
+    "version": 1,
+    "bindings": ["2025"],
+    "condition": {
+      "type": "GROUP",
+      "op": "NOT",
+      "note": "命中禁止性用语即为不一致",
+      "children": [
+        {
+          "type": "CONDITION",
+          "op": "REGEX",
+          "field": "ingredient_text",
+          "value": "(零添加|不添加|不使用|无添加)",
+          "note": "禁止性用语"
+        }
+      ]
+    }
+  },
+  {
+    "ruleCode": "BJ-ALG-002",
+    "ruleName": "致敏物质必须可识别",
+    "standardCode": "GB 7718-2025",
+    "standardVersion": "2025",
+    "clauseNo": "4.5",
+    "categoryScope": "糕点,饮料",
+    "checkType": "TEXT",
+    "measurementBasis": "NONE",
+    "severity": "ERROR",
+    "actionLevel": "MUST_FIX",
+    "expectedDesc": "八大类致敏原在配料表中加粗/下划线强调，或在配料表下方单独提示",
+    "humanText": "含小麦、乳、蛋、花生、大豆、坚果、鱼、甲壳类的，必须加粗或单独写致敏提示",
+    "evidenceRef": "CASE-ALG-002",
+    "version": 1,
+    "bindings": ["2025"],
+    "condition": {
+      "type": "GROUP",
+      "op": "OR",
+      "note": "独立提示语 或 配料表命中致敏原关键词",
+      "children": [
+        {"type": "CONDITION", "op": "EXISTS", "field": "allergen_notice", "note": "致敏提示语"},
+        {
+          "type": "CONDITION",
+          "op": "REGEX",
+          "field": "ingredient_text",
+          "value": "(小麦|麸质|乳|奶粉|蛋|花生|大豆|坚果|杏仁|鱼|甲壳|虾|蟹)",
+          "note": "配料表命中致敏原"
+        }
+      ]
+    }
+  },
+  {
+    "ruleCode": "BJ-DATE-001",
+    "ruleName": "日期独立区域且同时标示到期日",
+    "standardCode": "GB 7718-2025",
+    "standardVersion": "2025",
+    "clauseNo": "4.3.1",
+    "categoryScope": "糕点,饮料",
+    "checkType": "COMBINE",
+    "measurementBasis": "NONE",
+    "severity": "ERROR",
+    "actionLevel": "MUST_FIX",
+    "expectedDesc": "独立区域同时标示生产日期与保质期到期日",
+    "humanText": "生产日期和到期日要写在同一个独立区域里，不能只写生产日期让消费者自己算",
+    "evidenceRef": "CASE-DATE-001",
+    "version": 1,
+    "bindings": ["2025"],
+    "condition": {
+      "type": "GROUP",
+      "op": "AND",
+      "note": "两个日期字段都要有",
+      "children": [
+        {"type": "CONDITION", "op": "EXISTS", "field": "production_date", "note": "生产日期"},
+        {"type": "CONDITION", "op": "EXISTS", "field": "shelf_life_end", "note": "保质期到期日"}
+      ]
+    }
+  },
+  {
+    "ruleCode": "BJ-DATE-002",
+    "ruleName": "日期标示格式为年月日",
+    "standardCode": "GB 7718",
+    "standardVersion": "2011,2025",
+    "clauseNo": "4.3.2",
+    "categoryScope": "糕点,饮料",
+    "checkType": "FORMAT",
+    "measurementBasis": "NONE",
+    "severity": "ERROR",
+    "actionLevel": "MUST_FIX",
+    "expectedDesc": "YYYY-MM-DD，年月日顺序，不得用“日/月/年”",
+    "humanText": "日期要按年月日顺序写，形如 2027-03-16",
+    "evidenceRef": "CASE-DATE-002",
+    "version": 1,
+    "bindings": ["2011", "2025"],
+    "condition": {
+      "type": "CONDITION",
+      "op": "REGEX",
+      "field": "production_date",
+      "value": "^\\d{4}-\\d{2}-\\d{2}$",
+      "note": "年月日顺序"
+    }
+  },
+  {
+    "ruleCode": "BJ-DATE-003",
+    "ruleName": "日期字体高度不小于 3mm（最大表面积≥35cm²）",
+    "standardCode": "GB 7718-2025",
+    "standardVersion": "2025",
+    "clauseNo": "4.3.3",
+    "categoryScope": "糕点,饮料",
+    "checkType": "NUMERIC",
+    "measurementBasis": "NONE",
+    "severity": "WARN",
+    "actionLevel": "SHOULD_FIX",
+    "expectedDesc": "最大表面积 ≥ 35cm² 时日期字体高度 ≥ 3mm；< 35cm² 时 ≥ 2mm",
+    "humanText": "包装最大表面积不小于 35 平方厘米时，日期字高不得低于 3 毫米",
+    "evidenceRef": "CASE-DATE-003",
+    "version": 1,
+    "bindings": ["2025"],
+    "condition": {
+      "type": "CONDITION",
+      "op": "GE",
+      "field": "date_font_height_mm",
+      "value": "3",
+      "unit": "mm",
+      "note": "字高下限"
+    }
+  },
+  {
+    "ruleCode": "BJ-CLM-001",
+    "ruleName": "特别强调的配料须定量标示",
+    "standardCode": "GB 7718-2025",
+    "standardVersion": "2025",
+    "clauseNo": "4.6",
+    "categoryScope": "糕点,饮料",
+    "checkType": "TEXT",
+    "measurementBasis": "NONE",
+    "severity": "WARN",
+    "actionLevel": "SHOULD_FIX",
+    "expectedDesc": "正面特别强调某配料时，须同时标示其添加量或含量",
+    "humanText": "包装上特别强调“精选小麦粉”之类，就得把它的添加量写出来",
+    "evidenceRef": "CASE-CLM-001",
+    "version": 1,
+    "bindings": ["2025"],
+    "condition": {
+      "type": "GROUP",
+      "op": "NOT",
+      "note": "强调存在但定量缺失即为不一致",
+      "children": [
+        {
+          "type": "GROUP",
+          "op": "AND",
+          "children": [
+            {"type": "CONDITION", "op": "EXISTS", "field": "emphasis_claim", "note": "存在强调用语"},
+            {"type": "GROUP", "op": "NOT", "children": [
+              {"type": "CONDITION", "op": "EXISTS", "field": "quantity_label", "note": "定量标示"}
+            ]}
+          ]
+        }
+      ]
+    }
+  }
+]

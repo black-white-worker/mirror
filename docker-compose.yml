@@ -1,0 +1,94 @@
+# =====================================================================
+# 标镜 部署骨架（v0.1，仅占位，不参与开发）
+# 约定与服务器上现有项目一致：目录 /opt/apps/biaojing，前端对外、后端只绑回环
+# 启动：docker compose --profile app up -d
+# 说明：默认不带 profile，所以不会误启动；数据库/Redis/MinIO 复用共享实例，
+#       不在这里再起一套，避免和 videonest 抢内存。
+# =====================================================================
+name: biaojing
+
+services:
+  backend:
+    profiles: ["app"]
+    build:
+      context: ./backend
+    image: biaojing-backend:0.1.0
+    container_name: bj-backend
+    restart: unless-stopped
+    environment:
+      SERVER_PORT: "8084"
+      TZ: Asia/Shanghai
+      DB_URL: ${DB_URL}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_POOL_MAX: "6"
+      STORAGE_TYPE: ${STORAGE_TYPE:-local}
+      STORAGE_LOCAL_PATH: /app/data/upload
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-}
+      MINIO_BUCKET: ${MINIO_BUCKET:-biaojing}
+      OCR_PROVIDER: ${OCR_PROVIDER:-stub}
+      OCR_ENDPOINT: ${OCR_ENDPOINT:-}
+      CLOUD_OCR_ENDPOINT: ${CLOUD_OCR_ENDPOINT:-}
+      CLOUD_OCR_API_KEY: ${CLOUD_OCR_API_KEY:-}
+      CLOUD_OCR_TIMEOUT_MS: ${CLOUD_OCR_TIMEOUT_MS:-3000}
+      RECOGNITION_MAX_BYTES: ${RECOGNITION_MAX_BYTES:-20971520}
+      RECOGNITION_CACHE: ${RECOGNITION_CACHE:-true}
+      RECOGNITION_PRESET: ${RECOGNITION_PRESET:-true}
+      RECOGNITION_LOCAL: ${RECOGNITION_LOCAL:-false}
+      RECOGNITION_CLOUD: ${RECOGNITION_CLOUD:-false}
+      CONFIDENCE_THRESHOLD: ${CONFIDENCE_THRESHOLD:-0.85}
+      IMPLEMENT_DATE: ${IMPLEMENT_DATE:-2027-03-16}
+      UPLOAD_MAX_FILE: ${UPLOAD_MAX_FILE:-20MB}
+      APP_SEED: "true"
+      JAVA_OPTS: >-
+        -Xms192m -Xmx384m
+        -XX:MaxMetaspaceSize=160m
+        -XX:ReservedCodeCacheSize=48m
+        -Xss512k
+        -XX:+ExitOnOutOfMemoryError
+    ports:
+      - "127.0.0.1:8084:8084"
+    mem_limit: 768m
+    memswap_limit: 1g
+    volumes:
+      - ./data/upload:/app/data/upload
+    networks: [default]
+
+  frontend:
+    profiles: ["app"]
+    build:
+      context: ./frontend
+    image: biaojing-frontend:0.1.0
+    container_name: bj-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      # 8083 用于网关反代 + IP 兜底访问，与现有 8080/8081/8082/8899/9010 不冲突
+      - "8083:80"
+    mem_limit: 64m
+    networks: [default]
+
+  # OCR 服务（可选）：只有需要真实图片识别时才启动
+  # docker compose --profile ocr up -d ocr
+  # 同时后端要设 OCR_PROVIDER=http、OCR_ENDPOINT=http://ocr:8866
+  ocr:
+    profiles: ["ocr"]
+    build:
+      context: ./ocr-service
+    image: biaojing-ocr:0.1.0
+    container_name: bj-ocr
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      PORT: "8866"
+    ports:
+      - "127.0.0.1:8866:8866"
+    mem_limit: 1200m
+    memswap_limit: 1600m
+    networks: [default]
+
+networks:
+  default:

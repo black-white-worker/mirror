@@ -1,0 +1,114 @@
+[
+  {
+    "standardCode": "GB 7718-2011",
+    "standardVersion": "2011",
+    "clauseNo": "4.1.2",
+    "clauseText": "要点摘录：食品名称应反映食品的真实属性，国家标准或行业标准对名称有规定的应使用规定名称；标示「新创名称」「奇特名称」时应同时标示规范名称。",
+    "scope": "预包装食品名称"
+  },
+  {
+    "standardCode": "GB 7718-2011",
+    "standardVersion": "2011",
+    "clauseNo": "4.1.3",
+    "clauseText": "要点摘录：配料表应按制造或加工时加入量的递减顺序排列；加入量不超过 2% 的配料可不按递减顺序；配料表引导词可用「配料」「配料表」。",
+    "scope": "配料表"
+  },
+  {
+    "standardCode": "GB 7718-2011",
+    "standardVersion": "2011",
+    "clauseNo": "4.1.7",
+    "clauseText": "要点摘录：应标示生产日期与保质期，日期按年、月、日的顺序标示，年代号用四位数字。",
+    "scope": "日期标示"
+  },
+  {
+    "standardCode": "GB 7718-2011",
+    "standardVersion": "2011",
+    "clauseNo": "4.1.9",
+    "clauseText": "要点摘录：应标示贮存条件；标示「常温」「冷藏」等应与企业实际贮存要求一致。",
+    "scope": "贮存条件"
+  },
+  {
+    "standardCode": "GB 7718-2025",
+    "standardVersion": "2025",
+    "clauseNo": "4.1",
+    "clauseText": "要点摘录：食品名称应反映真实属性；使用商标、字号、新创名称等易使人误解食品属性的，应在名称邻近位置标示规范名称。",
+    "scope": "预包装食品名称"
+  },
+  {
+    "standardCode": "GB 7718-2025",
+    "standardVersion": "2025",
+    "clauseNo": "4.2",
+    "clauseText": "要点摘录：配料表按加入量递减排列；复配食品添加剂、复合配料应按规定展开标示；不得使用「零添加」「不添加」「不使用」等用语。",
+    "scope": "配料表"
+  },
+  {
+    "standardCode": "GB 7718-2025",
+    "standardVersion": "2025",
+    "clauseNo": "4.3.1",
+    "clauseText": "要点摘录：生产日期与保质期到期日应在同一独立区域同时标示；不能只标生产日期而让消费者自行计算到期日。",
+    "scope": "日期标示"
+  },
+  {
+    "standardCode": "GB 7718-2025",
+    "standardVersion": "2025",
+    "clauseNo": "4.3.2",
+    "clauseText": "要点摘录：日期按年、月、日顺序标示，可用「YYYY-MM-DD」等规范格式，不得使用「日/月/年」顺序。",
+    "scope": "日期格式"
+  },
+  {
+    "standardCode": "GB 7718-2025",
+    "standardVersion": "2025",
+    "clauseNo": "4.3.3",
+    "clauseText": "要点摘录：包装最大表面积不小于 35cm² 时，日期标示字高不应小于 3mm；小于 35cm² 时不应小于 2mm。",
+    "scope": "日期字号"
+  },
+  {
+    "standardCode": "GB 7718-2025",
+    "standardVersion": "2025",
+    "clauseNo": "4.4",
+    "clauseText": "要点摘录：禁止使用「零添加」「不添加」「不使用」及其他同义表述；实施日前生产的含该类用语的食品，自实施日起不得继续销售。",
+    "scope": "禁止性用语"
+  },
+  {
+    "standardCode": "GB 7718-2025",
+    "standardVersion": "2025",
+    "clauseNo": "4.5",
+    "clauseText": "要点摘录：含有致敏物质的，应在配料表中以加粗、下划线等方式强调，或在配料表邻近位置单独提示致敏物质信息。",
+    "scope": "致敏物质"
+  },
+  {
+    "standardCode": "GB 7718-2025",
+    "standardVersion": "2025",
+    "clauseNo": "4.6",
+    "clauseText": "要点摘录：在标签上特别强调添加或含有某种配料、成分的，应同时标示其添加量或含量。",
+    "scope": "定量标示"
+  },
+  {
+    "standardCode": "GB 28050-2011",
+    "standardVersion": "2011",
+    "clauseNo": "4.1",
+    "clauseText": "要点摘录：营养成分表应强制标示能量、蛋白质、脂肪、碳水化合物和钠（俗称 1+4），并按每 100g/100mL 或每份标示。",
+    "scope": "营养成分表"
+  },
+  {
+    "standardCode": "GB 28050-2011",
+    "standardVersion": "2011",
+    "clauseNo": "4.2",
+    "clauseText": "要点摘录：营养成分含量占营养素参考值（NRV）的百分比应按规定计算并标示，修约到整数。",
+    "scope": "NRV%"
+  },
+  {
+    "standardCode": "GB 28050-2025",
+    "standardVersion": "2025",
+    "clauseNo": "4.1",
+    "clauseText": "要点摘录：强制标示项由「1+4」调整为「1+6」，新增糖与饱和脂肪（酸）；标示单位与基准保持每 100g/100mL。",
+    "scope": "营养成分表"
+  },
+  {
+    "standardCode": "GB 28050-2025",
+    "standardVersion": "2025",
+    "clauseNo": "4.2",
+    "clauseText": "要点摘录：NRV% 按含量与对应 NRV 参考值折算后修约到整数标示；无 NRV 参考值的成分不判百分比。",
+    "scope": "NRV%"
+  }
+]

@@ -1,0 +1,92 @@
+# =====================================================================
+# 标镜服务端配置
+# 约定：所有外部依赖一律写成 ${ENV_KEY:本地默认值}，
+#       本地能直接跑，上线只改环境变量或 .env，不改代码。
+# =====================================================================
+server:
+  port: ${SERVER_PORT:8084}
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: biaojing
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/biaojing?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false&rewriteBatchedStatements=true}
+    username: ${DB_USERNAME:biaojing}
+    password: ${DB_PASSWORD:biaojing}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      # 共享 MySQL 的 max-connections=120，单服务不要开太大
+      maximum-pool-size: ${DB_POOL_MAX:6}
+      minimum-idle: ${DB_POOL_MIN:2}
+      connection-timeout: 3000
+  servlet:
+    multipart:
+      max-file-size: ${UPLOAD_MAX_FILE:20MB}
+      max-request-size: ${UPLOAD_MAX_REQUEST:40MB}
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    default-property-inclusion: non_null
+  sql:
+    init:
+      # 每次启动执行 db/schema.sql；该脚本是幂等的（CREATE TABLE IF NOT EXISTS），
+      # 不含 DROP，不会清数据。要关掉建表权限就把 DB_INIT 设为 never。
+      mode: ${DB_INIT:always}
+      schema-locations: classpath:db/schema.sql
+      continue-on-error: false
+      encoding: UTF-8
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+app:
+  # 种子数据：首次启动且规则表为空时导入 sample-rules.json / sample-labels.json
+  seed:
+    enabled: ${APP_SEED:true}
+  storage:
+    # local | minio，对应 storage 包的两种实现
+    type: ${STORAGE_TYPE:local}
+    local-path: ${STORAGE_LOCAL_PATH:./data/upload}
+    public-base: ${STORAGE_PUBLIC_BASE:}
+    minio:
+      endpoint: ${MINIO_ENDPOINT:}
+      access-key: ${MINIO_ACCESS_KEY:}
+      secret-key: ${MINIO_SECRET_KEY:}
+      bucket: ${MINIO_BUCKET:biaojing}
+  ocr:
+    # stub | http，stub 返回预置识别结果，用于无 OCR 环境下的前端联调
+    provider: ${OCR_PROVIDER:stub}
+    endpoint: ${OCR_ENDPOINT:http://localhost:8866}
+    timeout-ms: ${OCR_TIMEOUT_MS:20000}
+    cloud:
+      # 云 OCR 适配器：约定 POST {endpoint}，具体厂商字段在 HttpCloudOcrClient 里转换
+      endpoint: ${CLOUD_OCR_ENDPOINT:}
+      api-key: ${CLOUD_OCR_API_KEY:}
+      timeout-ms: ${CLOUD_OCR_TIMEOUT_MS:3000}
+  recognition:
+    # 识别管线：单图上限 20MB；预置结果为默认兜底，云/本地默认关闭，避免误以为在实时识别
+    max-bytes: ${RECOGNITION_MAX_BYTES:20971520}
+    cache-enabled: ${RECOGNITION_CACHE:true}
+    preset-enabled: ${RECOGNITION_PRESET:true}
+    local-enabled: ${RECOGNITION_LOCAL:false}
+    cloud-enabled: ${RECOGNITION_CLOUD:false}
+  check:
+    # 判定为“需核实”的置信度下限，OCR 字段低于该值提示人工确认
+    confidence-threshold: ${CONFIDENCE_THRESHOLD:0.85}
+    # 新标实施日：禁售日倒推、包材过渡期判定都以它为准
+    implement-date: ${IMPLEMENT_DATE:2027-03-16}
+
+logging:
+  level:
+    root: INFO
+    com.biaojing: ${LOG_LEVEL:DEBUG}
