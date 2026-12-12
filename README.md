@@ -83,19 +83,26 @@ FLUSH PRIVILEGES;
 ### 2. 后端
 
 ```powershell
-$env:JAVA_HOME="B:\Java\jdk-21"
-cd S:\food\backend
-& "B:\Maven\apache-maven-3.9.14\bin\mvn.cmd" spring-boot:run
+cd S:\food
+.\local.cmd backend
 ```
 
-默认连 `localhost:3306/biaojing`（账号 biaojing/biaojing）。要换库只改环境变量 `DB_URL` / `DB_USERNAME` / `DB_PASSWORD`，不改代码。
+`local.cmd backend` 会自动使用 `B:\Java\jdk-21` 和项目约定的 Maven，再执行 `spring-boot:run`，不需要每次手写 `JAVA_HOME` 和完整 Maven 路径。默认连 `localhost:3306/biaojing`（账号 biaojing/biaojing）。要换库只改环境变量 `DB_URL` / `DB_USERNAME` / `DB_PASSWORD`，不改代码。
 
 ### 3. 前端
 
 ```powershell
+cd S:\food
+.\local.cmd dev
+```
+
+`dev` 会打开后端和前端两个源码窗口；如果 8084 已经有后端在跑，只打开前端。前端地址 `http://127.0.0.1:5173`，`/api` 代理到 `127.0.0.1:8084`。
+
+也可以手动启动前端：
+
+```powershell
 cd S:\food\frontend
-npm install
-npm run dev          # http://127.0.0.1:5173，/api 代理到 127.0.0.1:8084
+npm run dev
 ```
 
 dev server 绑 `0.0.0.0`：Vite 默认只绑 `::1`，用 `127.0.0.1` 访问会被系统拒绝。
@@ -142,6 +149,31 @@ cd S:\food\backend
 | 接口响应契约 | `controller/ClauseControllerTest` | 2 | `{code,message,data}` 包裹、业务异常转 code=404 |
 
 端到端不放在 JUnit 里（要真库真端口），由 `scripts/smoke.ps1` 的 15 组检查承担；两者分工：单测守逻辑分支，冒烟守接口串联。
+
+### 6. 本地开发与本地 Docker 部署
+
+日常写代码用源码模式，入口是 `local.cmd dev` 或 `local.cmd backend`；只有验证容器化部署时才用默认的 `local.cmd`。
+
+```powershell
+cd S:\food
+
+.\local.cmd dev             # 源码模式：后端 8084 + 前端 5173 两个窗口
+.\local.cmd backend         # 只启动后端源码窗口
+.\local.cmd                 # Docker 模式：构建并启动 backend/frontend 容器
+.\local.cmd -ForceBuild     # 强制重建 backend/frontend 镜像
+.\local.cmd -SkipBuild      # 不构建，直接启动已有镜像
+.\local.cmd status          # 查看容器状态和后端健康
+.\local.cmd logs            # 跟踪 backend + frontend 日志
+.\local.cmd down            # 停止并删除容器，保留 data/upload 和数据库
+.\local.cmd clean           # 停止、删除本地应用镜像和 target/dist
+.\local.cmd infra           # 只检查本机 MySQL 3306
+```
+
+源码模式直接使用本机 MySQL 3306，不需要 Docker；`dev` 会在 8084 已被占用时跳过后端启动，避免开第二个 Spring Boot。Docker 模式首次运行会自动从 `.env.example` 生成 `.env.local`，并把 `DB_URL` 的 `localhost` 改成 `host.docker.internal`，让容器访问宿主机 MySQL。`.env.local` 已加入 `.gitignore`，不要提交。
+
+启动后前端 `http://127.0.0.1:8083`，后端健康 `http://127.0.0.1:8084/api/meta`。`clean` 不会删除 `data/upload`、数据库或 `.env.local`；需要推倒数据库时按第 3.1 节手动重建。
+
+如果 8083/8084 已经被 IDE 里的 Spring Boot 或 Vite 占用，Docker 模式会直接报端口冲突，不会强杀进程；先停掉对应开发进程再运行。
 
 ---
 

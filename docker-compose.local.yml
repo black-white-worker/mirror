@@ -1,0 +1,6 @@
+# 本地部署覆盖文件：只补充本机 Docker 访问宿主机 MySQL 的映射。
+# 服务器部署不要带这个文件。
+services:
+  backend:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
