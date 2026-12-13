@@ -1,0 +1,112 @@
+# 服务器产物模式编排：镜像里只有 jar / dist，不在服务器编译源码。
+# 使用方式（服务器 /opt/apps/biaojing）：
+#   docker compose -f docker-compose.server.yml --env-file .env build backend frontend
+#   docker compose -f docker-compose.server.yml --env-file .env up -d backend frontend
+name: biaojing
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.artifact
+    image: biaojing-backend:latest
+    container_name: bj-backend
+    restart: unless-stopped
+    environment:
+      SERVER_PORT: "8084"
+      TZ: Asia/Shanghai
+
+      # 共享 MySQL 由 /opt/apps/infra 提供；后端已加入 infra-shared 网络，
+      # .env 里直接用容器名 infra-mysql:3306，不要写 localhost。
+      DB_URL: ${DB_URL:?DB_URL is required}
+      DB_USERNAME: ${DB_USERNAME:?DB_USERNAME is required}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      DB_POOL_MAX: ${DB_POOL_MAX:-6}
+      DB_POOL_MIN: ${DB_POOL_MIN:-2}
+      DB_INIT: ${DB_INIT:-always}
+
+      # Redis 是登录 token 与会话缓存的硬依赖，固定走 compose 内的 redis
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_DATABASE: "3"
+
+      AUTH_TOKEN_TTL_DAYS: ${AUTH_TOKEN_TTL_DAYS:-7}
+      AUTH_DEFAULT_USERNAME: ${AUTH_DEFAULT_USERNAME:-admin}
+      AUTH_DEFAULT_PASSWORD: ${AUTH_DEFAULT_PASSWORD:?AUTH_DEFAULT_PASSWORD is required}
+      AUTH_DEFAULT_DISPLAY_NAME: ${AUTH_DEFAULT_DISPLAY_NAME:-演示管理员}
+      SESSION_CACHE_MINUTES: ${SESSION_CACHE_MINUTES:-30}
+
+      STORAGE_TYPE: ${STORAGE_TYPE:-local}
+      STORAGE_LOCAL_PATH: /app/data/upload
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-}
+      MINIO_BUCKET: ${MINIO_BUCKET:-biaojing}
+
+      OCR_PROVIDER: ${OCR_PROVIDER:-stub}
+      OCR_ENDPOINT: ${OCR_ENDPOINT:-}
+      OCR_TIMEOUT_MS: ${OCR_TIMEOUT_MS:-20000}
+      CLOUD_OCR_PROVIDER: ${CLOUD_OCR_PROVIDER:-http}
+      CLOUD_OCR_ENDPOINT: ${CLOUD_OCR_ENDPOINT:-}
+      CLOUD_OCR_API_KEY: ${CLOUD_OCR_API_KEY:-}
+      ALIYUN_OCR_ACCESS_KEY_ID: ${ALIYUN_OCR_ACCESS_KEY_ID:-}
+      ALIYUN_OCR_ACCESS_KEY_SECRET: ${ALIYUN_OCR_ACCESS_KEY_SECRET:-}
+      ALIYUN_OCR_REGION_ID: ${ALIYUN_OCR_REGION_ID:-cn-hangzhou}
+      CLOUD_OCR_TIMEOUT_MS: ${CLOUD_OCR_TIMEOUT_MS:-3000}
+      RECOGNITION_MAX_BYTES: ${RECOGNITION_MAX_BYTES:-20971520}
+      RECOGNITION_CACHE: ${RECOGNITION_CACHE:-true}
+      RECOGNITION_PRESET: ${RECOGNITION_PRESET:-true}
+      RECOGNITION_LOCAL: ${RECOGNITION_LOCAL:-false}
+      RECOGNITION_CLOUD: ${RECOGNITION_CLOUD:-false}
+
+      CONFIDENCE_THRESHOLD: ${CONFIDENCE_THRESHOLD:-0.85}
+      IMPLEMENT_DATE: ${IMPLEMENT_DATE:-2027-03-16}
+      UPLOAD_MAX_FILE: ${UPLOAD_MAX_FILE:-20MB}
+      UPLOAD_MAX_REQUEST: ${UPLOAD_MAX_REQUEST:-40MB}
+      APP_SEED: ${APP_SEED:-true}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+    ports:
+      - "127.0.0.1:8084:8084"
+    mem_limit: 768m
+    memswap_limit: 1g
+    volumes:
+      - ./data/upload:/app/data/upload
+    depends_on:
+      redis:
+        condition: service_started
+    networks:
+      - default
+      - infra-shared
+
+  # 登录 token / 会话缓存。只走容器内网，不映射端口，不落盘。
+  redis:
+    image: redis:7.4-alpine
+    container_name: bj-redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    mem_limit: 64m
+    networks: [default]
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dist
+    image: biaojing-frontend:latest
+    container_name: bj-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "8083:80"
+    mem_limit: 64m
+    networks: [default]
+
+networks:
+  default:
+  # 共享 MySQL/Redis/MinIO 所在的网络，由 /opt/apps/infra 创建。
+  # 这样后端可以直接用容器名 infra-mysql 连接，不经过宿主机 127.0.0.1 端口。
+  infra-shared:
+    external: true
+    name: infra-shared

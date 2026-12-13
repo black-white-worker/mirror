@@ -2,12 +2,21 @@
 target/
 *.class
 *.jar
+!**/Dockerfile.jar
 !.mvn/wrapper/maven-wrapper.jar
 
 # Node
 node_modules/
 dist/
 .vite/
+*.tsbuildinfo
+
+# Python / OCR 服务
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
 
 # IDE
 .idea/
@@ -15,13 +24,25 @@ dist/
 .vscode/
 *.swp
 
-# 运行数据与配置
+# 环境变量：只保留模板
 .env
-.env.local
+.env.*
+!.env.example
+
+# 运行数据与日志
 data/
 logs/
 .devdb/
 *.log
+*.pid
+
+# 临时文件
+tmp/
+.tmp/
+*.tmp
+*.bak
+*.orig
+*.rej
 
 # 系统
 .DS_Store

@@ -4,23 +4,23 @@
 
 ---
 
-## 一、当前进度（1.1 识别管线，本机已验证）
+## 一、当前进度（1.1 识别管线 + 服务器产物部署）
 
 | 模块 | 状态 |
 | --- | --- |
 | 后端 90+ 类（引擎 / 服务 / 控制器 / 存储 / OCR 抽象 / 识别管线 / 导出台账矩阵） | 编译通过 |
-| 单元/接口测试 110 条（23 个测试类，见 3.5 对照表） | 全部通过（`mvn test`） |
+| 单元/接口测试 113 条（24 个测试类，见 3.5 对照表） | 全部通过（`mvn test`） |
 | 前端 6 个页面 + 请求层 | `npm run build` 通过；报告/规则/会话改为“卡片总览 → 抽屉看细节” |
-| 账号与登录态（Redis token + label 归属隔离） | 已接入，默认 `admin/admin123` |
+| 账号与登录态（Redis token + label 归属隔离） | 已接入；本地默认 `admin/admin123`，服务器使用 `.env` 中的随机初始密码 |
 | 核对会话（按账号组织、快照不随重算变化） | `check_session` 表 + Redis 缓存，会话列表/详情/跳报告已跑通 |
 | 规则新增/修改（版本化 + 绑定切换） | `/api/rules` 新增、`PUT /api/rules/{code}` 生成新版本；规则详情卡片可编辑 |
 | 抽屉与滚动可用性 | 页面动画不再保留 transform，抽屉 append-to-body；清单落库入口与下载联动已跑通 |
-| 图片识别管线（EXIF / 四点矫正 / 坐标反算 / 云-本地-预置-手动降级 / 三层落库） | 真实 HTTP 跑通，冒烟新增 6 项检查 |
-| 规则 19 条（2025 生效）/ 条款要点 10 条 / 台账 6 行 | 启动自动导入，已在本机 MySQL 跑通 |
+| 图片识别管线（EXIF / 四点矫正 / 坐标反算 / 云-本地-预置-手动降级 / 三层落库） | 真实 HTTP 与阿里云 `cloud:aliyun` 均已跑通；服务端识别链包含 `cloud:aliyun` + `preset` |
+| 规则 19 条（2025 生效）/ 条款要点 10 条 / 台账 6 行 | 启动自动导入，本机与服务器 MySQL 均已跑通 |
 | 全链路冒烟 `scripts/smoke.ps1` | 15 组检查通过，连跑结果一致 |
 | Excel 导出（报告 / 整改清单 / 批量矩阵） | 三份 xlsx 字节头校验通过（POI 5.3.0） |
 | OCR 服务骨架 `ocr-service/` | 契约与后端对齐，`docker compose --profile ocr config` 通过 |
-| 部署骨架（Dockerfile × 3、compose、nginx） | 已就位，待服务器阶段 build |
+| 服务器产物部署（只上传 jar + dist，服务器只 COPY） | 已部署到 `101.201.208.223`；前端 8083，后端 127.0.0.1:8084 |
 
 本地已真实跑通：建库建表 → 种子导入 → 文本/图片建标签 → 透视矫正与坐标回原图 → 三层落库 → 核对 → 轨迹 → 条款要点 → 整改模拟 → 确认保存/局部重算 → 换版 diff → 整改清单落库与勾选 → 批量矩阵 → 三份 Excel → 台账过渡期 → 沙箱发布/回滚 → CSV 导出。
 
@@ -32,7 +32,8 @@
 S:\food
 ├─ backend
 │  ├─ pom.xml                       Spring Boot 3.3.5 / JDK 17 / MyBatis-Plus 3.5.7
-│  ├─ Dockerfile                    多阶段构建，服务器不需要装 JDK
+│  ├─ Dockerfile                    本地/源码多阶段构建，服务器不需要装 JDK
+│  ├─ Dockerfile.artifact           服务器产物模式：只 COPY app.jar
 │  └─ src/main
 │     ├─ java/com/biaojing
 │     │  ├─ common/                 Result 统一响应、异常处理、跨域、JudgeSettings
@@ -43,7 +44,7 @@ S:\food
 │     │  ├─ domain/dto/Dtos         契约三：所有出入参（record 嵌套）
 │     │  ├─ mapper/                 MyBatis-Plus Mapper
 │     │  ├─ ocr/                    OcrProvider 抽象 + Stub + HTTP 两种实现
-│     │  ├─ recognition/            EXIF/矫正/压缩、坐标反算、OCR 降级链、结构化、三层落库
+│     │  ├─ recognition/            EXIF/矫正/压缩、坐标反算、OCR 降级链、阿里云适配、结构化、三层落库
 │     │  ├─ storage/                StorageService 抽象 + Local + MinIO
 │     │  ├─ service/                核对、规则、条款、沙箱、换版、台账、矩阵、导出、种子
 │     │  └─ controller/             10 个 REST 控制器（含账号、会话）
@@ -53,13 +54,23 @@ S:\food
 │        ├─ db/reset.sql            清库脚本（只在本地手动用）
 │        └─ rules/                  sample-rules.json / -extra.json / labels / clauses
 ├─ ocr-service                     可选 OCR 服务（FastAPI + PaddleOCR，独立镜像）
-└─ frontend
-   ├─ package.json / vite.config.ts / nginx.conf / Dockerfile
-   └─ src
-      ├─ api/                      http.ts 统一解包 + index.ts 接口清单
-      ├─ views/                    Check / Report / RuleLab / Matrix / Ledger / 其他
-      ├─ components/TraceTree.vue  递归渲染求值轨迹
-      └─ styles/main.css
+├─ frontend
+│  ├─ package.json / vite.config.ts / nginx.conf / Dockerfile
+│  ├─ Dockerfile.dist               服务器产物模式：只 COPY dist
+│  └─ src
+│     ├─ api/                      http.ts 统一解包 + index.ts 接口清单
+│     ├─ views/                    Check / Report / RuleLab / Matrix / Ledger / 其他
+│     ├─ components/TraceTree.vue  递归渲染求值轨迹
+│     └─ styles/main.css
+├─ deploy
+│  └─ server/redeploy.sh            服务器端重建：build COPY 镜像 + 健康检查
+├─ scripts
+│  ├─ deploy.ps1                    本机构建 jar/dist、打包上传、触发服务器部署
+│  └─ smoke.ps1                     全链路冒烟
+├─ deploy.cmd                       一键部署入口：cd S:\food; .\deploy.cmd
+├─ docker-compose.yml               本地/源码 compose
+├─ docker-compose.server.yml        服务器产物 compose（含 bj-redis，接入 infra-shared）
+└─ docs/                            交付说明、识别管线、一键部署
 ```
 
 ---
@@ -120,7 +131,7 @@ npm run dev
 
 dev server 绑 `0.0.0.0`：Vite 默认只绑 `::1`，用 `127.0.0.1` 访问会被系统拒绝。
 
-第一次打开会跳登录页，默认账号 **admin / admin123**（`DataBootstrap` 首次启动自动建，可用 `AUTH_DEFAULT_USERNAME` / `AUTH_DEFAULT_PASSWORD` 覆盖）。token 存 localStorage、7 天有效；Redis 没起时登录接口会返回 503，先按上面第 2 步启动 `bj-redis`。
+第一次打开会跳登录页。本地默认账号 **admin / admin123**（`DataBootstrap` 首次启动自动建，可用 `AUTH_DEFAULT_USERNAME` / `AUTH_DEFAULT_PASSWORD` 覆盖）。服务器不要套用这个默认值；首次部署前要在 `/opt/apps/biaojing/.env` 写入随机初始密码，`docker-compose.server.yml` 已改为缺少该变量时直接拒绝启动。token 存 localStorage、7 天有效；Redis 没起时登录接口会返回 503，先按上面第 2 步启动 `bj-redis`。
 
 ### 5. 冒烟（每次改完跑一遍）
 
@@ -137,7 +148,7 @@ cd S:\food\backend
 & "B:\Maven\apache-maven-3.9.14\bin\mvn.cmd" test
 ```
 
-共 23 个测试类、110 条用例，按"功能 ↔ 测试类"一一对应，不做无意义的覆盖率凑数：
+共 24 个测试类、113 条用例，按"功能 ↔ 测试类"一一对应，不做无意义的覆盖率凑数：
 
 | 功能 | 测试类 | 条数 | 守住什么 |
 | --- | --- | --- | --- |
@@ -154,6 +165,7 @@ cd S:\food\backend
 | Excel 导出 | `service/ExportServiceTest` | 3 | 三份 xlsx 字节头、表头与数据行、POI 单元格格式 |
 | 过渡期台账 | `service/LedgerServiceTest` | 8 | 禁售日/到期日计算、四口径包装状态、空日期不误判 |
 | OCR 客户端 | `ocr/HttpOcrProviderTest` | 5 | 正常字段解析、bbox 两种形态、空响应/坏响应降级 502 |
+| 阿里云 OCR 映射 | `recognition/AliyunOcrClientTest` | 3 | `prism_wordsInfo` 文字/四点框、prob 0-100→0-1、缺坐标拒绝 |
 | 坐标变换 | `recognition/ImageTransformTest` | 5 | 缩放/透视/裁剪/压缩反算顺序、四点映射、退化矩阵 |
 | 图像预处理 | `recognition/ImageProcessorTest` | 3 | 透视矫正、中心点回算、空白灰图拒绝 |
 | 识别结构化 | `recognition/LabelStructurerTest` | 2 | 行聚类、字段抽取、证据框 |
@@ -256,7 +268,9 @@ cd S:\food
 DB_URL / DB_USERNAME / DB_PASSWORD / DB_POOL_MAX
 STORAGE_TYPE=local|minio + MINIO_* 
 OCR_PROVIDER=stub|http + OCR_ENDPOINT
-CLOUD_OCR_ENDPOINT / CLOUD_OCR_API_KEY / CLOUD_OCR_TIMEOUT_MS
+CLOUD_OCR_PROVIDER=http|aliyun
+CLOUD_OCR_ENDPOINT / CLOUD_OCR_API_KEY / CLOUD_OCR_TIMEOUT_MS（provider=http）
+ALIYUN_OCR_ACCESS_KEY_ID / ALIYUN_OCR_ACCESS_KEY_SECRET / ALIYUN_OCR_REGION_ID（provider=aliyun）
 RECOGNITION_MAX_BYTES / RECOGNITION_CACHE / RECOGNITION_PRESET / RECOGNITION_LOCAL / RECOGNITION_CLOUD
 CONFIDENCE_THRESHOLD=0.85
 IMPLEMENT_DATE=2027-03-16
@@ -270,8 +284,18 @@ APP_SEED=true
 服务器端口规划（避开现有 8080/8081/8082/8123/8899/9010/9011）：
 
 - 前端 `0.0.0.0:8083`
-- 后端 `127.0.0.1:8084`（不直接对外，走 nginx 反代）
+- 后端 `127.0.0.1:8084`（不直接对外，前端 Nginx 容器反代）
 - OCR 服务（将来）内部 `8866`
+
+本地与服务器的差异只在环境变量：
+
+| 项目 | 本地源码 | 本地 Docker | 服务器 |
+| --- | --- | --- | --- |
+| 配置文件 | `.env.local` | `.env.local` | `/opt/apps/biaojing/.env` |
+| MySQL | `localhost:3306` | `host.docker.internal:3306` | `infra-mysql:3306`，网络 `infra-shared` |
+| Redis | `localhost:6379/db3` | `bj-redis` | `bj-redis` |
+| 前端 | Vite 5173 | 8083 | 8083 |
+| 后端 | 8084 | 8084 | 127.0.0.1:8084 |
 
 ---
 
@@ -279,7 +303,7 @@ APP_SEED=true
 
 图片入口现在走 `POST /api/recognition` 一条链路：校验 → EXIF 转正 → 原图落盘 → 长边 2000 处理副本 → 四点定位与透视矫正 → 裁剪压缩 → 云/本地/预置降级识别 → 结构化 → 坐标反算回原图 → 图片层、字段层、原始层三层落库。详细设计与验收对照见 `docs/识别管线交付说明.md`。
 
-1. **默认不是实时云识别**：`app.recognition.cloud-enabled=false`、`local-enabled=false`、`preset-enabled=true`。没有云 key 时响应一定带 `dataSource=PRESET`、`degraded=true` 和“预置结果”提示，页面不伪装成实时识别。接云 OCR 只需配 `CLOUD_OCR_ENDPOINT/CLOUD_OCR_API_KEY` 并打开开关，上层不改。
+1. **默认不是实时云识别**：`app.recognition.cloud-enabled=false`、`local-enabled=false`、`preset-enabled=true`。没有云凭据时响应一定带 `dataSource=PRESET`、`degraded=true` 和“预置结果”提示，页面不伪装成实时识别。接云 OCR 时按厂商切换 `CLOUD_OCR_PROVIDER`：通用 HTTP 网关用 `http` 配 `CLOUD_OCR_ENDPOINT/CLOUD_OCR_API_KEY`；阿里云用 `aliyun` 配 `ALIYUN_OCR_ACCESS_KEY_ID/SECRET`，由 `AliyunOcrClient` 调 `RecognizeGeneral`，上层不改。
 2. **坐标只认原图**：缩放、透视矩阵、裁剪偏移、压缩系数合成一个 `ImageTransform`，入库前统一反算；前端只按 `originalWidth/Height` 叠框，不做二次换算。
 3. **人工修正只重算依赖规则**：`POST /labels/{id}/fields/{fieldKey}/correct` 用条件树字段名精确匹配，不再全量重跑；未命中任何规则返回 0，不假装成功。
 4. **整改模拟仍不落库**：`POST /rectify` 只在内存里算“改完会怎样”；确认改法才走 `correct` 或 `PUT` 落库。
@@ -334,9 +358,131 @@ APP_SEED=true
 
 ---
 
-## 十一、部署（待明日确认服务器后执行）
+## 十一、服务器部署（产物模式，2026-12-13 已部署）
 
-见 `docs/部署前待确认清单.md`。核心顺序：确认备案与内存余量 → 决定升配或新购 → 建库建用户 → `docker compose --profile app up -d --build` → 安全组放行 22/80/8083 → 网关加标镜 server_name。
+服务器：`101.201.208.223`；目录：`/opt/apps/biaojing`。
+
+服务器只负责运行，不在服务器上跑 Maven / Node：
+
+```text
+本机：
+  mvn package            -> backend/target/biaojing.jar
+  npm run build          -> frontend/dist
+
+上传：
+  jar + dist + Dockerfile.artifact + Dockerfile.dist + compose + redeploy.sh
+
+服务器：
+  docker compose build backend frontend   只 COPY，不编译源码
+  docker compose up -d backend frontend
+```
+
+### 1. 本机一键部署
+
+```powershell
+cd S:\food
+.\deploy.cmd
+```
+
+默认参数：
+
+```text
+Server      = 101.201.208.223
+RemoteUser  = root
+RemoteDir   = /opt/apps/biaojing
+前端         = 0.0.0.0:8083
+后端         = 127.0.0.1:8084
+```
+
+常用参数：
+
+```powershell
+.\deploy.cmd -SkipBuild      # 复用已有 jar 和 dist，只上传并重建
+.\deploy.cmd -RunTests       # 部署前跑后端全量测试
+.\deploy.cmd -SkipUpload     # 不上传，用服务器已有产物重建
+.\deploy.cmd -Server 1.2.3.4 -RemoteDir /opt/apps/biaojing
+```
+
+### 2. 服务器 `.env` 与共享 MySQL
+
+服务器 `.env` 独立维护，不能把本机 `.env.local` 直接上传。当前约定：
+
+```dotenv
+DB_URL=jdbc:mysql://infra-mysql:3306/biaojing?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+DB_USERNAME=biaojing
+DB_PASSWORD=<服务器随机密码>
+AUTH_DEFAULT_PASSWORD=<服务器随机初始密码>
+REDIS_DATABASE=3
+STORAGE_TYPE=local
+CLOUD_OCR_PROVIDER=aliyun
+RECOGNITION_CLOUD=true
+ALIYUN_OCR_ACCESS_KEY_ID=<AK>
+ALIYUN_OCR_ACCESS_KEY_SECRET=<SK>
+```
+
+`infra-mysql` 是 `/opt/apps/infra` 下的共享 MySQL 8.4，`videonest` 和标镜共用实例，但标镜使用独立库 `biaojing` 和独立账号 `biaojing@%`。标镜后端加入外部网络 `infra-shared`，直接用容器名连接，不能写 `localhost` 或 `host.docker.internal`。
+
+管理员初始密码不写进仓库，可在服务器查看：
+
+```bash
+ssh root@101.201.208.223 "grep '^AUTH_DEFAULT_PASSWORD=' /opt/apps/biaojing/.env"
+```
+
+### 3. 访问与安全组
+
+```text
+http://101.201.208.223:8083/
+```
+
+必须在阿里云 ECS 安全组入方向放行：
+
+```text
+协议：TCP
+端口：8083/8083
+授权对象：0.0.0.0/0（或固定演示 IP/32）
+```
+
+服务器本机 `curl http://127.0.0.1:8083/` 返回 200、外网 502，优先检查安全组和云防火墙，不要先怀疑应用。当前这轮公网 502 已定位为安全组未放行 8083，应用和容器本身正常。
+
+### 4. 资源边界
+
+服务器是 2 核 1.87 GB，当前各服务实测大约：
+
+```text
+bj-backend     270–280 MB / 768 MB
+bj-frontend      2–3 MB / 64 MB
+bj-redis         4–5 MB / 64 MB
+
+vn-backend     330 MB / 640 MB
+vn-rabbitmq     90 MB / 192 MB
+vn-frontend      6 MB / 64 MB
+
+infra-mysql    246 MB / 288 MB   ← 已接近上限
+infra-minio    130 MB / 192 MB
+infra-postgres  19 MB / 128 MB
+infra-redis      9 MB / 96 MB
+```
+
+标镜 + videonest 同时运行时，系统可用内存只剩约 300 MB，Swap 已使用约 245 MB。当前可以低并发演示，但不适合同时压测、批量 OCR 或大批量图片核对；要长期稳定双项目，建议升到 2 核 4 GB，或给标镜独立 MySQL。
+
+### 5. 回滚
+
+每次服务器重建前会把当前镜像打成：
+
+```text
+biaojing-backend:previous
+biaojing-frontend:previous
+```
+
+后端健康检查失败时，服务器脚本会打印回滚命令。手动回滚：
+
+```bash
+cd /opt/apps/biaojing
+docker tag biaojing-backend:previous biaojing-backend:latest
+docker compose -f docker-compose.server.yml --env-file .env up -d --no-deps backend
+```
+
+更完整的首次准备、参数和安全组说明见 `docs/一键部署.md`。
 
 ---
 
@@ -346,13 +492,13 @@ APP_SEED=true
 Java 17（源码级别，本机运行 JDK 21）· Spring Boot 3.3.5（Web MVC / Validation / Test）· MyBatis-Plus 3.5.7 · Jackson（条件树 JSON）· Lombok · Apache POI 5.3.0（xlsx）· spring-security-crypto（BCrypt）· Maven 3.9.14
 
 **数据与中间件**
-MySQL 9.6（utf8mb4，本地库 `biaojing`）· Redis 7.4（db3，只存登录 token 与会话缓存，不持久化）· HikariCP 连接池 · 可选 MinIO（对象存储实现，当前用本地磁盘）
+MySQL 9.6（本地）/ MySQL 8.4（服务器共享实例 `infra-mysql`）· utf8mb4，库 `biaojing` · Redis 7.4（db3，只存登录 token 与会话缓存，不持久化）· HikariCP 连接池 · 可选 MinIO（对象存储实现，当前用本地磁盘）
 
 **图像与识别**
-OpenCV 4.9（四点透视矫正）· metadata-extractor 2.19（EXIF 方向）· 自研 OCR 抽象（云 / 本地 HTTP / 预置 / 手动四级降级）· 可选 Python FastAPI + PaddleOCR 微服务（`ocr-service/`）
+OpenCV 4.9（四点透视矫正）· metadata-extractor 2.19（EXIF 方向）· 阿里云 OCR SDK 3.1.3（RecognizeGeneral，可选）· 自研 OCR 抽象（云 / 本地 HTTP / 预置 / 手动四级降级）· 可选 Python FastAPI + PaddleOCR 微服务（`ocr-service/`）
 
 **前端**
 Vue 3.4（`<script setup>` + TypeScript 5.5）· Vite 5.4 · Element Plus 2.8 + `@element-plus/icons-vue` · Vue Router 4（路由守卫、登录态）· Axios 1.7（统一解包、token 注入、401 处理）· ECharts 5.5（已装依赖）· 自研 CSS 设计变量与卡片/抽屉布局（无额外 UI 框架）
 
 **工程与部署**
-Docker / Docker Compose（后端、前端 Nginx、Redis、可选 OCR）· Nginx（静态资源与反向代理）· PowerShell 冒烟脚本 · JUnit 5 + Mockito（23 个测试类）· 本地开发：后端 8084 / 前端 5173 / Redis 6379 / MySQL 3306
+Docker / Docker Compose（本地源码构建 + 服务器产物模式）· 服务器只上传 `biaojing.jar` 与 `dist`，由 `Dockerfile.artifact` / `Dockerfile.dist` 直接 COPY · Nginx（静态资源与反向代理）· PowerShell 冒烟与部署脚本 · JUnit 5 + Mockito（24 个测试类）· 本地开发：后端 8084 / 前端 5173 / Redis 6379 / MySQL 3306

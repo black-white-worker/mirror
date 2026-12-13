@@ -1,0 +1,24 @@
+# 产物模式：本机已经打好 app.jar，这里只装运行时依赖并 COPY。
+# 不在服务器上跑 Maven，避免 2C 小机器编译时 OOM。
+FROM eclipse-temurin:17-jre-jammy
+
+WORKDIR /app
+ENV TZ=Asia/Shanghai
+
+# OpenCV 4.9 的 Linux native 依赖 glibc、libgomp 和 libGL；
+# curl 只用于容器健康检查。
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgomp1 libgl1 curl \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV JAVA_OPTS="-Xms192m -Xmx384m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -Xss512k -XX:+ExitOnOutOfMemoryError"
+
+COPY app.jar /app/app.jar
+RUN mkdir -p /app/data/upload
+
+EXPOSE 8084
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=45s --retries=5 \
+    CMD curl -fsS http://127.0.0.1:8084/api/meta || exit 1
+
+ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar /app/app.jar"]
