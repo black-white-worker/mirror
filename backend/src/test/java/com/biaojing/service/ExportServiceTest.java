@@ -41,7 +41,8 @@ class ExportServiceTest {
     void reportWorkbook() throws Exception {
         Dtos.IssueView issue = new Dtos.IssueView("BJ-ALG-001", "禁用零添加", "MISMATCH", "不一致",
                 "ERROR", "4.4", "配料含禁止性用语", "零添加防腐剂", "不得出现", "ingredient_text",
-                null, "要点摘录：禁止使用「零添加」");
+                null, "要点摘录：禁止使用「零添加」", "配料表不得出现零添加", "MUST_FIX",
+                "删除“零添加防腐剂”表述");
         Dtos.CheckReport report = new Dtos.CheckReport(1L, "L-001", "酥皮桃酥", "糕点", "2025",
                 2, 1, 1, 0, 0, List.of(issue), "2026-12-12 20:00:00", null, CheckService.SAFE_NOTICE);
         when(checkService.report(1L, "2025")).thenReturn(report);

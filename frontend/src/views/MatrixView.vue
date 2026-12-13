@@ -1,115 +1,62 @@
 <template>
   <div class="page">
     <PageHeader
-      kicker="MATRIX"
-      title="批量核对矩阵"
-      description="把多个标签和多条规则压进一张矩阵，快速看出问题集中在哪个标签、哪条规则，以及哪些格子需要人工核实。"
+      title="核对会话"
+      description="每次核对都会留下一条会话快照：谁、什么时候、用什么版本、核了哪些标签、结论如何。历史会话不会被后续重算覆盖。"
     >
       <template #actions>
-        <el-radio-group v-model="version" size="small" @change="load">
-          <el-radio-button value="2011">2011 版</el-radio-button>
-          <el-radio-button value="2025">2025 版</el-radio-button>
-        </el-radio-group>
-        <el-button size="small" :loading="checking" @click="batchCheck">全部重跑并存档</el-button>
-        <el-button size="small" plain @click="exportXlsx">导出 Excel</el-button>
+        <el-select v-model="version" style="width: 130px">
+          <el-option label="2025 版" value="2025" />
+          <el-option label="2011 版" value="2011" />
+        </el-select>
+        <el-button type="primary" :loading="creating" @click="createSession">新建核对会话</el-button>
       </template>
     </PageHeader>
-
-    <div v-if="matrix" class="bj-stat-grid matrix-summary">
-      <div class="bj-stat">
-        <div class="bj-stat__num">{{ matrix.summary.labels }}</div>
-        <div class="bj-stat__label">标签</div>
-      </div>
-      <div class="bj-stat">
-        <div class="bj-stat__num">{{ matrix.ruleCodes.length }}</div>
-        <div class="bj-stat__label">规则</div>
-      </div>
-      <div class="bj-stat bj-stat--fail">
-        <div class="bj-stat__num">{{ matrix.summary.issues }}</div>
-        <div class="bj-stat__label">问题格</div>
-      </div>
-      <div class="bj-stat bj-stat--pass">
-        <div class="bj-stat__num">{{ matrix.summary.passed }}</div>
-        <div class="bj-stat__label">通过格</div>
-      </div>
-      <div class="bj-stat bj-stat--warn">
-        <div class="bj-stat__num">{{ matrix.summary.needVerify }}</div>
-        <div class="bj-stat__label">需核实</div>
-      </div>
-      <div class="bj-stat bj-stat--fail">
-        <div class="bj-stat__num">{{ matrix.summary.internalIssues }}</div>
-        <div class="bj-stat__label">内部不一致</div>
-      </div>
-      <div class="bj-stat bj-stat--warn">
-        <div class="bj-stat__num">{{ matrix.summary.packagingPending }}</div>
-        <div class="bj-stat__label">包材待换</div>
-      </div>
-    </div>
 
     <el-card shadow="never">
       <template #header>
         <div class="card-head">
-          <div class="matrix-title">
-            <span class="bj-card-title">矩阵视图</span>
-            <el-tag size="small" effect="plain">{{ version }} 版</el-tag>
-          </div>
-          <div class="matrix-legend">
-            <span><i class="legend-dot passed"></i>通过</span>
-            <span><i class="legend-dot failed"></i>不一致</span>
-            <span><i class="legend-dot verify"></i>需核实</span>
-            <span><i class="legend-dot insufficient"></i>信息不足</span>
-          </div>
+          <span>历史会话</span>
+          <span class="card-head__meta">{{ sessions.length }} 条 · 最多显示最近 100 条</span>
         </div>
       </template>
 
-      <div class="bj-muted matrix-hint">
-        空白格表示该规则不适用于此品类；鼠标悬停看规则名称，点格子进对应标签的报告。
-      </div>
-
-      <el-table
-        v-if="matrix"
-        :data="matrix.rows"
-        size="small"
-        border
-        max-height="560"
-        empty-text="暂无矩阵数据"
-        :cell-class-name="cellClass"
-      >
-        <el-table-column prop="labelNo" label="标签" width="92" fixed />
-        <el-table-column prop="productName" label="产品" width="150" fixed />
-        <el-table-column prop="skuCode" label="SKU" width="120" />
-        <el-table-column label="包材" width="100">
-          <template #default="{ row }">{{ row.packagingStatus }}</template>
-        </el-table-column>
-        <el-table-column
-          v-for="(code, i) in matrix.ruleCodes"
-          :key="code"
-          :label="code"
-          width="78"
-          align="center"
-        >
-          <template #header>
-            <el-tooltip :content="matrix.ruleNames[i]" placement="top">
-              <span class="code-head">{{ code }}</span>
-            </el-tooltip>
-          </template>
+      <el-table v-if="sessions.length" :data="sessions" size="default" @row-click="openSession" class="session-table">
+        <el-table-column label="时间" width="170">
           <template #default="{ row }">
-            <span
-              class="cell"
-              :class="'s-' + (row.statuses[i] || 'NA')"
-              @click="go(row.labelId, matrix.ruleCodes[i])"
-            >
-              {{ mark(row.statuses[i]) }}
-            </span>
+            <span class="mono">{{ row.createdAt }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="internalIssues" label="内部不一致" width="94" align="center" />
+        <el-table-column label="会话" min-width="240">
+          <template #default="{ row }">
+            <div class="session-title">{{ row.title }}</div>
+            <div class="session-sub">{{ row.triggerType === 'SINGLE' ? '单标签核对' : '全量核对' }} · 会话 #{{ row.id }}</div>
+          </template>
+        </el-table-column>
+        <el-table-column label="版本" width="90">
+          <template #default="{ row }">
+            <el-tag size="small" effect="plain">{{ row.standardVersion }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="labelCount" label="标签" width="70" align="right" />
+        <el-table-column prop="issueCount" label="问题" width="70" align="right" />
+        <el-table-column prop="passed" label="通过" width="70" align="right" />
+        <el-table-column prop="needVerify" label="需核实" width="82" align="right" />
+        <el-table-column prop="internalIssues" label="内部不一致" width="96" align="right" />
+        <el-table-column prop="packagingPending" label="包材待换" width="92" align="right" />
+        <el-table-column label="" width="64" align="right">
+          <template #default>
+            <el-icon class="row-arrow"><ArrowRight /></el-icon>
+          </template>
+        </el-table-column>
       </el-table>
 
-      <div v-if="matrix" class="matrix-foot">
-        <span>生成时间 {{ matrix.generatedAt }}</span>
-        <span class="bj-mono">{{ matrix.rows.length }} 行 × {{ matrix.ruleCodes.length }} 列</span>
+      <div v-else class="empty-block">
+        <p>还没有核对会话。点右上角“新建核对会话”，系统会把当前账号的全部标签跑一遍并留下快照。</p>
+        <el-button type="primary" plain @click="createSession">立即新建</el-button>
       </div>
+
+      <p class="table-note">点一行进会话详情，按标签逐行看结论；要看某个标签的完整报告，在详情里用“查看报告”按钮。</p>
     </el-card>
   </div>
 </template>
@@ -118,182 +65,91 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { ArrowRight } from '@element-plus/icons-vue'
 import PageHeader from '../components/PageHeader.vue'
-import { api, download } from '../api'
+import { api } from '../api'
 
 const router = useRouter()
+const sessions = ref<any[]>([])
 const version = ref('2025')
-const matrix = ref<any>(null)
-const checking = ref(false)
-
-function mark(status?: string) {
-  if (!status) return ''
-  if (status === 'PASSED') return '✓'
-  if (status === 'MISMATCH') return '✕'
-  if (status === 'NEED_VERIFY') return '?'
-  if (status === 'INSUFFICIENT') return '–'
-  return status.slice(0, 1)
-}
-
-function cellClass() {
-  return 'cell-col'
-}
+const creating = ref(false)
 
 async function load() {
-  matrix.value = await api.matrix(version.value)
+  sessions.value = await api.sessions()
 }
 
-async function batchCheck() {
-  checking.value = true
+async function createSession() {
+  creating.value = true
   try {
-    await api.batchCheck(version.value)
-    ElMessage.success('全量重跑完成，结果已写入 check_result')
-    await load()
+    const session: any = await api.createSession(version.value)
+    ElMessage.success(`已创建会话 #${session.id}，核了 ${session.labelCount} 个标签`)
+    router.push(`/matrix/${session.id}`)
   } finally {
-    checking.value = false
+    creating.value = false
   }
 }
 
-function exportXlsx() {
-  download(`/matrix/export.xlsx?version=${version.value}`)
-}
-
-function go(labelId: number, ruleCode: string) {
-  router.push({ path: `/report/${labelId}`, query: { rule: ruleCode, version: version.value } })
+function openSession(row: any) {
+  router.push(`/matrix/${row.id}`)
 }
 
 onMounted(load)
 </script>
 
 <style scoped>
-.matrix-summary {
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-}
-
-.matrix-title {
+.card-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-}
-
-.matrix-legend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  color: var(--bj-ink-3);
-  font-size: 10px;
-}
-
-.matrix-legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.legend-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
-}
-
-.legend-dot.passed {
-  background: var(--bj-success);
-}
-
-.legend-dot.failed {
-  background: var(--bj-danger);
-}
-
-.legend-dot.verify {
-  background: var(--bj-warning);
-}
-
-.legend-dot.insufficient {
-  background: var(--bj-muted);
-}
-
-.matrix-hint {
-  margin-bottom: 8px;
-}
-
-.code-head {
-  color: var(--bj-ink-2);
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: 10px;
+  justify-content: space-between;
   font-weight: 600;
 }
 
-.cell {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-height: 23px;
-  color: var(--bj-ink-3);
+.card-head__meta {
   font-size: 12px;
-  font-weight: 700;
-  border-radius: 5px;
+  color: var(--ink-500);
+  font-weight: 400;
+}
+
+.mono {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+}
+
+.session-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-800);
+}
+
+.session-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--ink-500);
+}
+
+.session-table :deep(.el-table__row) {
   cursor: pointer;
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 
-.cell:hover {
-  box-shadow: 0 0 0 1px currentColor inset;
-  transform: translateY(-1px);
+.row-arrow {
+  color: #b6c4c1;
 }
 
-.s-PASSED {
-  color: var(--bj-success);
-  background: var(--bj-success-soft);
+.table-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--ink-500);
 }
 
-.s-MISMATCH {
-  color: var(--bj-danger);
-  background: var(--bj-danger-soft);
+.empty-block {
+  padding: 46px 16px;
+  text-align: center;
+  color: var(--ink-500);
+  font-size: 13px;
+  line-height: 1.9;
 }
 
-.s-NEED_VERIFY {
-  color: var(--bj-warning);
-  background: var(--bj-warning-soft);
-}
-
-.s-INSUFFICIENT {
-  color: var(--bj-muted);
-  background: var(--bj-muted-soft);
-}
-
-.s-NA {
-  color: transparent;
-  background: transparent;
-}
-
-.matrix-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 8px;
-  color: var(--bj-ink-3);
-  font-size: 10px;
-}
-
-@media (max-width: 1180px) {
-  .matrix-summary {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 640px) {
-  .matrix-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .matrix-legend {
-    display: none;
-  }
+.empty-block p {
+  margin: 0 0 14px;
 }
 </style>

@@ -1,6 +1,7 @@
 package com.biaojing.controller;
 
 import com.biaojing.common.Result;
+import com.biaojing.domain.dto.Dtos;
 import com.biaojing.domain.entity.RuleEntity;
 import com.biaojing.engine.RuleExecutor;
 import com.biaojing.service.CheckService;
@@ -9,6 +10,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,6 +35,20 @@ public class RuleController {
     @GetMapping("/{ruleCode}/versions")
     public Result<List<RuleEntity>> versions(@PathVariable String ruleCode) {
         return Result.ok(ruleService.allVersions(ruleCode));
+    }
+
+    /** 新增规则：保存为 v1 并绑定标准版本 */
+    @PostMapping
+    public Result<RuleEntity> create(@RequestBody Dtos.RuleDraftRequest request) {
+        return Result.ok(ruleService.create(request));
+    }
+
+    /** 修改规则：生成新版本并切换绑定，历史版本保留 */
+    @PutMapping("/{ruleCode}")
+    public Result<RuleEntity> update(@PathVariable String ruleCode,
+                                     @RequestParam String version,
+                                     @RequestBody Dtos.RuleDraftRequest request) {
+        return Result.ok(ruleService.update(ruleCode, version, request));
     }
 
     @PostMapping("/{id}/toggle")

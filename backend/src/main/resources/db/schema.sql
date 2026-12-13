@@ -230,3 +230,38 @@ CREATE TABLE IF NOT EXISTS `ocr_call` (
     KEY `idx_ocr_image` (`image_id`),
     KEY `idx_ocr_hash` (`image_hash`, `success`)
 ) ENGINE = InnoDB COMMENT ='OCR 调用原始记录';
+
+-- ---------------------------------------------------------------- 账号（单机演示：账号用于隔离数据，不追求多用户并发）
+CREATE TABLE IF NOT EXISTS `app_user` (
+    `id`            BIGINT       NOT NULL AUTO_INCREMENT,
+    `username`      VARCHAR(64)  NOT NULL,
+    `password_hash` VARCHAR(100) NOT NULL COMMENT 'BCrypt 散列，不存明文',
+    `display_name`  VARCHAR(64)           DEFAULT NULL,
+    `role`          VARCHAR(16)  NOT NULL DEFAULT 'OWNER' COMMENT 'OWNER/VIEWER',
+    `enabled`       TINYINT      NOT NULL DEFAULT 1,
+    `created_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `last_login_at` DATETIME              DEFAULT NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_user_name` (`username`)
+) ENGINE = InnoDB COMMENT ='工作台账号';
+
+-- ---------------------------------------------------------------- 核对会话（一次核对动作的快照）
+CREATE TABLE IF NOT EXISTS `check_session` (
+    `id`                 BIGINT      NOT NULL AUTO_INCREMENT,
+    `owner_id`           BIGINT      NOT NULL COMMENT '归属账号',
+    `standard_version`   VARCHAR(16) NOT NULL,
+    `trigger_type`       VARCHAR(16) NOT NULL DEFAULT 'BATCH' COMMENT 'BATCH/SINGLE',
+    `title`              VARCHAR(128)         DEFAULT NULL,
+    `label_count`        INT         NOT NULL DEFAULT 0,
+    `issue_count`        INT         NOT NULL DEFAULT 0,
+    `passed`             INT         NOT NULL DEFAULT 0,
+    `mismatch`           INT         NOT NULL DEFAULT 0,
+    `need_verify`        INT         NOT NULL DEFAULT 0,
+    `insufficient`       INT         NOT NULL DEFAULT 0,
+    `internal_issues`    INT         NOT NULL DEFAULT 0,
+    `packaging_pending`  INT         NOT NULL DEFAULT 0,
+    `payload_json`       LONGTEXT             DEFAULT NULL COMMENT '会话行级快照，报告重算不覆盖历史会话',
+    `created_at`         DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_session_owner` (`owner_id`, `created_at`)
+) ENGINE = InnoDB COMMENT ='核对会话（历史快照，按账号隔离）';

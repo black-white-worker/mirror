@@ -14,6 +14,8 @@ public class Label {
 
     @TableId(type = IdType.AUTO)
     private Long id;
+    /** 归属账号；历史种子数据由启动迁移回填到默认管理员 */
+    private Long ownerId;
     private String labelNo;
     private String productName;
     private String category;

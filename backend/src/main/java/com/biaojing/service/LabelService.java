@@ -3,6 +3,7 @@ package com.biaojing.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.biaojing.common.BizException;
 import com.biaojing.common.JudgeSettings;
+import com.biaojing.common.UserContext;
 import com.biaojing.domain.dto.Dtos;
 import com.biaojing.domain.entity.Label;
 import com.biaojing.domain.entity.LabelField;
@@ -93,12 +94,23 @@ public class LabelService {
     }
 
     public List<Label> list() {
-        return labelMapper.selectList(Wrappers.<Label>lambdaQuery().orderByDesc(Label::getId));
+        Long ownerId = UserContext.userIdOrNull();
+        var query = Wrappers.<Label>lambdaQuery().orderByDesc(Label::getId);
+        // 没有登录上下文（单测直接调 Service）时不过滤，保持原有语义
+        if (ownerId != null) {
+            query.eq(Label::getOwnerId, ownerId);
+        }
+        return labelMapper.selectList(query);
     }
 
     public Label get(Long id) {
         Label label = labelMapper.selectById(id);
         if (label == null) {
+            throw new BizException(404, "标签不存在: " + id);
+        }
+        Long ownerId = UserContext.userIdOrNull();
+        if (ownerId != null && label.getOwnerId() != null && !ownerId.equals(label.getOwnerId())) {
+            // 不区分“不存在”和“不是你的”，避免用 id 探测别人的数据
             throw new BizException(404, "标签不存在: " + id);
         }
         return label;
@@ -212,6 +224,7 @@ public class LabelService {
 
     private Label baseLabel(Dtos.CheckRequest req) {
         Label label = new Label();
+        label.setOwnerId(UserContext.userIdOrNull());
         label.setLabelNo(req.labelNo() == null || req.labelNo().isBlank()
                 ? "L-" + System.currentTimeMillis() : req.labelNo());
         label.setProductName(req.productName());

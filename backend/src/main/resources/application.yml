@@ -39,6 +39,14 @@ spring:
       schema-locations: classpath:db/schema.sql
       continue-on-error: false
       encoding: UTF-8
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:3}
+      timeout: 1500ms
+      connect-timeout: 1500ms
 
 mybatis-plus:
   configuration:
@@ -85,6 +93,16 @@ app:
     confidence-threshold: ${CONFIDENCE_THRESHOLD:0.85}
     # 新标实施日：禁售日倒推、包材过渡期判定都以它为准
     implement-date: ${IMPLEMENT_DATE:2027-03-16}
+  auth:
+    # 登录态 TTL（天）；token 只存 Redis，过期即需重新登录
+    token-ttl-days: ${AUTH_TOKEN_TTL_DAYS:7}
+    # 首次启动自动创建的管理员；生产部署务必用环境变量覆盖
+    default-username: ${AUTH_DEFAULT_USERNAME:admin}
+    default-password: ${AUTH_DEFAULT_PASSWORD:admin123}
+    default-display-name: ${AUTH_DEFAULT_DISPLAY_NAME:演示管理员}
+  session:
+    # 核对会话详情缓存 TTL（分钟）；Redis 不可用时自动回落 MySQL 快照
+    cache-minutes: ${SESSION_CACHE_MINUTES:30}
 
 logging:
   level:

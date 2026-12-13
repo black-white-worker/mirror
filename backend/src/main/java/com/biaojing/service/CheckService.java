@@ -359,11 +359,12 @@ public class CheckService {
     private Dtos.IssueView toIssue(CheckResult r, RuleEntity rule,
                                    ClauseService.ClauseIndex clauseIndex, String version) {
         String standardCode = rule == null ? null : rule.getStandardCode();
+        CheckStatus status = CheckStatus.of(r.getStatus());
         return new Dtos.IssueView(
                 r.getRuleCode(),
                 rule == null ? r.getRuleCode() : rule.getRuleName(),
                 r.getStatus(),
-                CheckStatus.of(r.getStatus()).getLabel(),
+                status.getLabel(),
                 r.getSeverity(),
                 r.getClauseNo(),
                 r.getHumanText(),
@@ -371,7 +372,41 @@ public class CheckService {
                 r.getExpectedValue(),
                 r.getEvidenceFieldKey(),
                 readTree(r.getTraceJson()),
-                clauseIndex.resolve(standardCode, version, r.getClauseNo()));
+                clauseIndex.resolve(standardCode, version, r.getClauseNo()),
+                rule == null ? null : rule.getExpectedDesc(),
+                rule == null ? null : rule.getActionLevel(),
+                suggestion(r, rule, status));
+    }
+
+    /**
+     * 整改建议不是模板套话：先按四状态分流，再把“这条规则到底要求什么”写清楚。
+     * 优先用 expectedDesc（人话要求），因为 expectedValue 在部分规则里是判定结论文案
+     * （例如“命中禁止性用语即为不一致”），直接塞进“改成：”会读起来很怪。
+     */
+    private String suggestion(CheckResult r, RuleEntity rule, CheckStatus status) {
+        String name = rule == null ? r.getRuleCode() : rule.getRuleName();
+        String need = rule != null && rule.getExpectedDesc() != null && !rule.getExpectedDesc().isBlank()
+                ? rule.getExpectedDesc()
+                : (r.getExpectedValue() == null || r.getExpectedValue().isBlank()
+                ? "满足标准对该项的要求" : r.getExpectedValue());
+        String actual = r.getActualValue() == null || r.getActualValue().isBlank()
+                ? "（当前未识别到该项）" : r.getActualValue();
+        String action = rule == null ? "MUST_FIX" : rule.getActionLevel();
+        String urgency = switch (action == null ? "" : action) {
+            case "MUST_FIX" -> "必须整改";
+            case "SHOULD_FIX" -> "建议整改";
+            case "SUGGEST" -> "可优化";
+            default -> "需处理";
+        };
+        return switch (status) {
+            case MISMATCH -> "【" + urgency + "】「" + name + "」的要求是：" + need
+                    + "。当前标签实际为：" + actual + "。按上面的要求改写标签后再复核；改完可以先在“整改模拟”里试算，确认问题消失再保存。";
+            case NEED_VERIFY -> "【人工确认】「" + name + "」的要求是：" + need
+                    + "。当前识别值为：" + actual + "，系统无法单独下结论，请对照原图确认；确认无误后保存字段，人工确认过的字段置信度会置为 1。";
+            case INSUFFICIENT -> "【补标示】标签缺少「" + name + "」要求的标示项，应补齐：" + need
+                    + "。补录字段或重新识别后重新核对即可。";
+            default -> "该条已通过，无需处理，保留现有标示即可。";
+        };
     }
 
     private Object readTree(String json) {

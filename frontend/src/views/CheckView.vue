@@ -1,187 +1,175 @@
 <template>
   <div class="page">
     <PageHeader
-      kicker="CHECK DESK"
       title="标签核对"
-      description="把一张标签或一段标签文字，变成可核对、可追溯的结构化字段。识别只负责进入口，判定交给规则引擎。"
+      description="粘贴标签文字、逐项录入或上传照片，三条入口落到同一套结构化字段，再交给同一套规则引擎判定。"
     >
       <template #actions>
-        <el-button @click="fillDemo">填入示例</el-button>
-        <el-button type="primary" @click="onPickImage">
-          <el-icon><Upload /></el-icon>
-          上传标签照片
-        </el-button>
-        <input ref="fileInput" type="file" accept="image/*" hidden @change="onFile" />
+        <el-button @click="fillExample">填入示例</el-button>
+        <el-button type="primary" :loading="recognizing" @click="pickImage">上传标签照片</el-button>
       </template>
     </PageHeader>
 
-    <section class="check-banner">
-      <div class="check-banner__copy">
-        <span class="check-banner__kicker">THREE ENTRY POINTS · ONE FIELD MODEL</span>
-        <h2>同一套字段，三条录入路径</h2>
-        <p>粘贴文字、逐项录入、上传照片共用同一套结构化字段与规则引擎；识别结果一律允许人工修改。</p>
-      </div>
-      <div class="check-steps">
-        <div class="check-step"><span>01</span>录入 / 识别</div>
-        <div class="check-step"><span>02</span>人工确认</div>
-        <div class="check-step"><span>03</span>规则核对</div>
-        <div class="check-step"><span>04</span>证据报告</div>
-      </div>
-    </section>
-
-    <div class="bj-split bj-split--wide-left">
-      <el-card shadow="never">
+    <div class="check-layout">
+      <el-card class="check-form-card" shadow="never">
         <template #header>
           <div class="card-head">
-            <div class="check-card-title">
-              <span class="bj-card-title">结构化录入</span>
-              <span class="bj-muted">人工录入 / 粘贴原文 / OCR 回填</span>
-            </div>
-            <el-tag effect="plain" type="info">字段级可修正</el-tag>
+            <span>录入标签</span>
+            <el-tag size="small" effect="plain" round>三入口共用一套字段</el-tag>
           </div>
         </template>
 
-        <el-form :model="form" label-position="top" size="default">
-          <el-row :gutter="14">
-            <el-col :xs="24" :sm="12">
-              <el-form-item label="产品名称">
-                <el-input v-model="form.productName" placeholder="例如 酥皮桃酥" />
-              </el-form-item>
-            </el-col>
-            <el-col :xs="24" :sm="12">
-              <el-form-item label="品类">
-                <el-select v-model="form.category" style="width: 100%">
-                  <el-option label="糕点" value="糕点" />
-                  <el-option label="饮料" value="饮料" />
-                </el-select>
-              </el-form-item>
-            </el-col>
-            <el-col :xs="24" :sm="12">
-              <el-form-item label="SKU">
-                <el-input v-model="form.skuCode" placeholder="用于和包材台账对齐" />
-              </el-form-item>
-            </el-col>
-            <el-col :xs="24" :sm="12">
-              <el-form-item label="净含量">
-                <el-input v-model="form.netContent" placeholder="200g / 500mL" />
-              </el-form-item>
-            </el-col>
-            <el-col :xs="24" :sm="12">
-              <el-form-item label="生产日期">
-                <el-date-picker
-                  v-model="form.productionDate"
-                  type="date"
-                  value-format="YYYY-MM-DD"
-                  style="width: 100%"
-                />
-              </el-form-item>
-            </el-col>
-            <el-col :xs="24" :sm="12">
-              <el-form-item label="保质期（天）">
-                <el-input-number
-                  v-model="form.shelfLifeDays"
-                  :min="0"
-                  :controls="false"
-                  style="width: 100%"
-                />
-              </el-form-item>
-            </el-col>
-          </el-row>
+        <el-form label-position="top" class="check-form">
+          <div class="form-row">
+            <el-form-item label="产品名称">
+              <el-input v-model="form.productName" placeholder="如：酥皮桃酥" />
+            </el-form-item>
+            <el-form-item label="品类">
+              <el-select v-model="form.category" placeholder="选择品类">
+                <el-option label="糕点" value="糕点" />
+                <el-option label="饮料" value="饮料" />
+              </el-select>
+            </el-form-item>
+          </div>
+
+          <div class="form-row">
+            <el-form-item label="SKU 编码">
+              <el-input v-model="form.skuCode" placeholder="如：SKU-CAKE-001" />
+            </el-form-item>
+            <el-form-item label="净含量">
+              <el-input v-model="form.netContent" placeholder="如：200g" />
+            </el-form-item>
+          </div>
+
+          <div class="form-row">
+            <el-form-item label="生产日期">
+              <el-date-picker v-model="form.productionDate" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" style="width: 100%" />
+            </el-form-item>
+            <el-form-item label="保质期（天）">
+              <el-input-number v-model="form.shelfLifeDays" :min="0" :max="3650" controls-position="right" style="width: 100%" />
+            </el-form-item>
+          </div>
 
           <el-form-item label="标签文字">
             <el-input
               v-model="form.rawText"
               type="textarea"
-              :rows="9"
-              placeholder="把标签内容整段粘进来：名称、净含量、配料、生产者、许可证号、日期、营养成分表……"
+              :rows="11"
+              resize="none"
+              placeholder="把标签上的产品名称、配料表、营养成分表、生产者、日期、贮存条件等整段粘进来"
             />
-            <div class="raw-text-meta">
-              <span>支持整段粘贴，字段解析后可逐项修正</span>
-              <span class="bj-mono">{{ form.rawText.length }} 字符</span>
-            </div>
+            <div class="char-count">{{ form.rawText.length }} 字</div>
           </el-form-item>
 
-          <div class="check-form-actions">
-            <el-button type="primary" :loading="saving" @click="submit">保存并解析字段</el-button>
-            <span class="bj-muted">解析结果可在报告页逐字段修改，改完只重算依赖该字段的规则。</span>
-          </div>
+          <el-button class="submit-btn" type="primary" size="large" :loading="saving" @click="submit">
+            保存并解析字段
+          </el-button>
         </el-form>
       </el-card>
 
-      <el-card shadow="never">
+      <el-card class="check-list-card" shadow="never">
         <template #header>
           <div class="card-head">
-            <div class="check-card-title">
-              <span class="bj-card-title">最近标签</span>
-              <el-tag size="small" effect="plain">{{ labels.length }} 条</el-tag>
-            </div>
-            <el-button link type="primary" @click="loadLabels">刷新</el-button>
+            <span>最近标签</span>
+            <el-tag size="small" effect="plain" round>{{ labels.length }} 条</el-tag>
           </div>
         </template>
-        <el-table
-          :data="labels"
-          size="small"
-          height="420"
-          empty-text="暂无标签，先录入一条"
-          @row-dblclick="(r:any) => goReport(r.id)"
-        >
-          <el-table-column prop="labelNo" label="编号" width="92" />
-          <el-table-column prop="productName" label="产品" min-width="110" />
-          <el-table-column prop="category" label="品类" width="64" />
-          <el-table-column label="操作" width="112" fixed="right">
-            <template #default="{ row }">
-              <el-button link type="primary" @click="checkNow(row.id)">核对</el-button>
-              <el-button link @click="goReport(row.id)">报告</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-        <div class="bj-muted table-note">双击一行直接进报告；核对结果会写入判定轨迹。</div>
+
+        <div v-if="!labels.length" class="empty-block">
+          还没有标签。先用左侧表单保存一条，或上传一张标签照片。
+        </div>
+
+        <div v-else class="label-list">
+          <div
+            v-for="row in labels"
+            :key="row.id"
+            class="label-row"
+            role="button"
+            tabindex="0"
+            :aria-label="`打开 ${row.productName || row.labelNo} 的核对报告`"
+            @click="openReport(row.id)"
+            @keydown.enter="openReport(row.id)"
+          >
+            <div class="label-row__main">
+              <div class="label-row__no">{{ row.labelNo }}</div>
+              <div class="label-row__name">{{ row.productName || '未命名标签' }}</div>
+              <div class="label-row__meta">
+                <el-tag size="small" effect="plain" round>{{ row.category || '未分类' }}</el-tag>
+                <el-tag size="small" effect="plain" round :type="row.source === 'IMAGE' ? 'success' : 'info'">
+                  {{ sourceLabel(row.source) }}
+                </el-tag>
+                <span v-if="row.skuCode" class="label-row__sku">{{ row.skuCode }}</span>
+              </div>
+            </div>
+            <el-icon class="label-row__arrow"><ArrowRight /></el-icon>
+          </div>
+        </div>
       </el-card>
     </div>
 
-    <el-dialog v-model="ocrVisible" title="识别结果（已落库）" width="820px">
-      <el-alert
-        type="warning"
-        :closable="false"
-        show-icon
-        :title="ocrWarning || '识别结果需要人工确认后再核对'"
-      />
+    <input ref="fileInput" type="file" accept="image/*" class="hidden-input" @change="onFilePicked" />
 
-      <div class="ocr-overview">
-        <div class="ocr-metric">
-          <span class="ocr-metric__label">数据来源</span>
-          <strong>{{ ocrDataSource || 'NONE' }}</strong>
+    <DetailDrawer v-model="resultOpen" title="识别结果" :subtitle="recognition?.labelNo" size="820px">
+      <template v-if="recognition">
+        <div class="drawer-section">
+          <div class="evidence-preview-wrap">
+            <img v-if="recognition.image?.originalUrl" :src="recognition.image.originalUrl" class="recognition-image" alt="标签原图" />
+            <div v-else class="evidence-thumb__hint">这次识别没有返回原图，字段仍可正常核对。</div>
+          </div>
+          <div class="tag-row" style="margin-top: 10px">
+            <el-tag size="small" effect="plain">数据来源 {{ dataSourceLabel(recognition.dataSource) }}</el-tag>
+            <el-tag size="small" effect="plain">图像处理 {{ recognition.image?.rectified ? '已透视矫正' : '未矫正' }}</el-tag>
+            <el-tag size="small" effect="plain">识别字段 {{ recognition.fields?.length || 0 }}</el-tag>
+            <el-tag v-if="recognition.image?.originalWidth" size="small" effect="plain">
+              原图 {{ recognition.image.originalWidth }} × {{ recognition.image.originalHeight }}
+            </el-tag>
+          </div>
         </div>
-        <div class="ocr-metric">
-          <span class="ocr-metric__label">图像处理</span>
-          <strong>{{ ocrRectified ? '已透视矫正' : '未矫正（原图直接识别）' }}</strong>
-        </div>
-        <div class="ocr-metric">
-          <span class="ocr-metric__label">识别字段</span>
-          <strong class="bj-mono">{{ ocrFields.length }}</strong>
-        </div>
-      </div>
 
-      <el-table :data="ocrFields" size="small" max-height="380" empty-text="没有解析出字段">
-        <el-table-column prop="fieldLabel" label="字段" width="120" />
-        <el-table-column prop="fieldValue" label="值" min-width="180" />
-        <el-table-column prop="unit" label="单位" width="60" />
-        <el-table-column label="置信度" width="88">
-          <template #default="{ row }">
-            <span :class="row.confidence < 0.85 ? 'low-confidence' : 'ok-confidence'">
-              {{ (row.confidence * 100).toFixed(0) }}%
-            </span>
-          </template>
-        </el-table-column>
-        <el-table-column prop="source" label="来源" width="78" />
-        <el-table-column prop="engine" label="引擎" width="86" />
-      </el-table>
+        <el-alert
+          v-if="recognition.warning"
+          :title="recognition.warning"
+          type="warning"
+          :closable="false"
+          show-icon
+          class="drawer-alert"
+        />
+        <el-alert
+          v-if="recognition.qualityAdvice"
+          :title="recognition.qualityAdvice"
+          type="info"
+          :closable="false"
+          show-icon
+          class="drawer-alert"
+        />
+
+        <div class="drawer-section">
+          <h4 class="drawer-section__title">字段与置信度</h4>
+          <el-table :data="recognition.fields" size="small" max-height="420" border>
+            <el-table-column prop="fieldLabel" label="字段" width="130" />
+            <el-table-column label="值" min-width="150">
+              <template #default="{ row }">
+                <span>{{ row.fieldValue || '—' }}</span>
+                <span v-if="row.unit" class="unit-text">{{ row.unit }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="置信度" width="90" align="right">
+              <template #default="{ row }">
+                <span :class="['conf', isLow(row) ? 'conf--low' : '']">{{ formatConfidence(row.confidence) }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="source" label="来源" width="92" />
+            <el-table-column prop="engine" label="引擎" width="120" show-overflow-tooltip />
+          </el-table>
+          <p class="drawer-note">低于 85% 的字段标黄，报告页会把它判为“需核实”，需要人工对照原图确认。</p>
+        </div>
+      </template>
 
       <template #footer>
-        <el-button @click="ocrVisible = false">关闭</el-button>
-        <el-button type="primary" :disabled="!pendingLabelId" @click="goPendingLabel">查看报告</el-button>
+        <el-button @click="resultOpen = false">关闭</el-button>
+        <el-button type="primary" @click="goRecognitionReport">查看报告</el-button>
       </template>
-    </el-dialog>
+    </DetailDrawer>
   </div>
 </template>
 
@@ -189,42 +177,49 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Upload } from '@element-plus/icons-vue'
+import { ArrowRight } from '@element-plus/icons-vue'
 import PageHeader from '../components/PageHeader.vue'
-import { api, type CheckRequest } from '../api'
+import DetailDrawer from '../components/DetailDrawer.vue'
+import { api } from '../api'
+
+interface LabelRow {
+  id: number
+  labelNo: string
+  productName?: string
+  category?: string
+  skuCode?: string
+  source?: string
+  status?: string
+}
 
 const router = useRouter()
-const labels = ref<any[]>([])
+const labels = ref<LabelRow[]>([])
 const saving = ref(false)
+const recognizing = ref(false)
+const resultOpen = ref(false)
+const recognition = ref<any>(null)
 const fileInput = ref<HTMLInputElement>()
 
-const form = reactive<CheckRequest>({
+const form = reactive({
   productName: '',
   category: '糕点',
   skuCode: '',
   netContent: '',
   productionDate: '',
-  shelfLifeDays: undefined,
+  shelfLifeDays: 180 as number,
   rawText: ''
 })
 
-const ocrVisible = ref(false)
-const ocrWarning = ref('')
-const ocrFields = ref<any[]>([])
-const ocrDataSource = ref('')
-const ocrRectified = ref(false)
-const pendingLabelId = ref<number | null>(null)
+const example = '酥皮桃酥\n配料：小麦粉、黄油（≥12%）、白砂糖、鸡蛋、食用盐、食品添加剂（碳酸氢钠）\n净含量：200g\n营养成分表：能量 2100kJ 6%、蛋白质 6.5g 11%、脂肪 24.0g 40%、碳水化合物 62.0g 21%、钠 320mg 16%、饱和脂肪 9.0g 45%\n生产日期：2027-02-10\n保质期：180天\n贮存条件：请置于阴凉干燥处，避免阳光直射\n生产者：青岛标镜食品有限公司 山东省青岛市市北区示例路 88 号 0532-88886666\n食品生产许可证编号：SC11337010200123\n产品标准号：GB/T 20980\n温馨提示：零添加防腐剂，请放心食用'
 
-const demoText = '酥皮桃酥 净含量：200g 配料：小麦粉、白砂糖、植物油、鸡蛋、食用盐、食品添加剂（碳酸氢钠） 生产者：山东泰安某食品有限公司 生产许可证编号：SC11337010200123 贮存条件：阴凉干燥处 执行标准：GB/T 20980 生产日期：2027-02-10 保质期：6个月 营养成分表（每100g）：能量 2100kJ 蛋白质 6.5g 脂肪 24.0g 碳水化合物 62.0g 钠 320mg 饱和脂肪 9.0g'
-
-function fillDemo() {
-  form.productName = '演示桃酥'
+function fillExample() {
+  form.productName = '酥皮桃酥'
   form.category = '糕点'
-  form.skuCode = 'SKU-DEMO-001'
+  form.skuCode = 'SKU-CAKE-001'
   form.netContent = '200g'
   form.productionDate = '2027-02-10'
   form.shelfLifeDays = 180
-  form.rawText = demoText
+  form.rawText = example
 }
 
 async function loadLabels() {
@@ -232,225 +227,274 @@ async function loadLabels() {
 }
 
 async function submit() {
-  if (!form.rawText?.trim()) {
+  if (!form.rawText.trim()) {
     ElMessage.warning('先把标签文字粘进来')
     return
   }
   saving.value = true
   try {
-    const label: any = await api.createLabel({ ...form, source: 'TEXT' })
-    ElMessage.success(`已保存 ${label.labelNo}，解析出字段后可直接核对`)
+    const created: any = await api.createLabel({
+      productName: form.productName || '未命名标签',
+      category: form.category,
+      skuCode: form.skuCode || undefined,
+      netContent: form.netContent || undefined,
+      productionDate: form.productionDate || undefined,
+      shelfLifeDays: form.shelfLifeDays,
+      source: 'TEXT',
+      rawText: form.rawText
+    })
+    ElMessage.success(`已保存 ${created.labelNo}`)
     await loadLabels()
-    router.push(`/report/${label.id}`)
+    router.push(`/report/${created.id}`)
+  } catch {
+    // 错误提示由 http 拦截器统一处理
   } finally {
     saving.value = false
   }
 }
 
-function onPickImage() {
+function openReport(id: number) {
+  router.push(`/report/${id}`)
+}
+
+function pickImage() {
   fileInput.value?.click()
 }
 
-async function onFile(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0]
+async function onFilePicked(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
   if (!file) return
-  saving.value = true
+  if (!file.type.startsWith('image/')) {
+    ElMessage.error('只支持图片文件')
+    return
+  }
+  if (file.size > 20 * 1024 * 1024) {
+    ElMessage.error('图片超过 20MB，请压缩后再传')
+    return
+  }
+  recognizing.value = true
   try {
-    const data: any = await api.recognition(file, {
-      productName: form.productName || '图片标签',
+    recognition.value = await api.recognition(file, {
+      productName: form.productName || undefined,
       category: form.category,
-      skuCode: form.skuCode
+      skuCode: form.skuCode || undefined
     })
-    pendingLabelId.value = data.labelId
-    ocrFields.value = data.fields || []
-    ocrDataSource.value = data.dataSource || 'NONE'
-    ocrRectified.value = !!data.image?.rectified
-    ocrWarning.value = data.warning
-      || (data.labelId ? '识别结果需要人工确认后再核对' : (data.qualityAdvice || '图片质量不足，未建立标签'))
-    if (data.labelId) {
-      await loadLabels()
-    } else {
-      ElMessage.error(data.qualityAdvice || '图片质量不足，未建立标签')
-    }
-    ocrVisible.value = true
+    resultOpen.value = true
+    await loadLabels()
+  } catch {
+    // 质量不合格等错误由拦截器提示
   } finally {
-    saving.value = false
-    ;(e.target as HTMLInputElement).value = ''
+    recognizing.value = false
   }
 }
 
-function goPendingLabel() {
-  if (!pendingLabelId.value) return
-  ocrVisible.value = false
-  router.push(`/report/${pendingLabelId.value}`)
+function goRecognitionReport() {
+  const id = recognition.value?.labelId
+  resultOpen.value = false
+  if (id) router.push(`/report/${id}`)
 }
 
-async function checkNow(id: number) {
-  await api.check(id, '2025')
-  ElMessage.success('核对完成')
-  router.push(`/report/${id}`)
+function sourceLabel(source?: string) {
+  if (source === 'IMAGE') return '图片识别'
+  if (source === 'ITEM') return '逐项录入'
+  if (source === 'BATCH') return '批量导入'
+  return '文字录入'
 }
 
-function goReport(id: number) {
-  router.push(`/report/${id}`)
+function dataSourceLabel(source?: string) {
+  if (!source) return '未知'
+  if (source.startsWith('PRESET')) return '预置结果（演示环境）'
+  if (source === 'OCR') return '真实 OCR'
+  return source
+}
+
+function formatConfidence(value?: string) {
+  if (!value) return '—'
+  const num = Number(value)
+  return Number.isFinite(num) ? `${Math.round(num * 100)}%` : value
+}
+
+function isLow(row: any) {
+  return Number(row.confidence) < 0.85 || row.lowConfidence === true
 }
 
 onMounted(loadLabels)
 </script>
 
 <style scoped>
-.check-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 28px;
-  padding: 20px 22px;
-  color: #dbe7f0;
-  background:
-    radial-gradient(circle at 88% 10%, rgba(45, 212, 191, 0.24), transparent 32%),
-    linear-gradient(115deg, #0d1b2a 0%, #102c35 100%);
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  border-radius: 14px;
-}
-
-.check-banner__copy {
-  min-width: 0;
-}
-
-.check-banner__kicker {
-  color: #5eead4;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-}
-
-.check-banner h2 {
-  margin: 7px 0 5px;
-  color: #f8fafc;
-  font-size: 17px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-
-.check-banner p {
-  margin: 0;
-  color: #a9bac9;
-  font-size: 12px;
-  line-height: 1.65;
-}
-
-.check-steps {
+.check-layout {
   display: grid;
-  grid-template-columns: repeat(2, minmax(108px, 1fr));
-  gap: 7px;
-  flex: 0 0 auto;
+  grid-template-columns: minmax(0, 1.15fr) minmax(360px, 0.85fr);
+  gap: 16px;
+  align-items: start;
 }
 
-.check-step {
-  padding: 8px 10px;
-  color: #dbe7f0;
-  font-size: 11px;
-  white-space: nowrap;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 7px;
-}
-
-.check-step span {
-  margin-right: 6px;
-  color: #5eead4;
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: 10px;
-}
-
-.check-card-title {
+.check-form {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 9px;
+  flex-direction: column;
 }
 
-.raw-text-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+
+.char-count {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ink-500);
+  text-align: right;
+}
+
+.submit-btn {
   width: 100%;
-  margin-top: 5px;
-  color: var(--bj-ink-3);
-  font-size: 11px;
+  margin-top: 4px;
 }
 
-.check-form-actions {
+.card-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  padding-top: 4px;
+  justify-content: space-between;
+  font-weight: 600;
 }
 
-.table-note {
-  margin-top: 8px;
+.label-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 620px;
+  overflow-y: auto;
 }
 
-.ocr-overview {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 9px;
-  margin: 12px 0;
-}
-
-.ocr-metric {
-  padding: 10px 12px;
-  background: var(--bj-surface-muted);
-  border: 1px solid var(--bj-line);
+.label-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 6px;
+  border-bottom: 1px solid var(--line);
   border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.16s ease;
 }
 
-.ocr-metric__label {
-  display: block;
-  margin-bottom: 4px;
-  color: var(--bj-ink-3);
-  font-size: 10px;
+.label-row:last-child {
+  border-bottom: 0;
 }
 
-.ocr-metric strong {
-  color: var(--bj-ink);
+.label-row:hover,
+.label-row:focus-visible {
+  background: #f3f8f6;
+  outline: none;
+}
+
+.label-row:focus-visible {
+  box-shadow: inset 0 0 0 2px rgba(20, 97, 92, 0.35);
+}
+
+.label-row__main {
+  min-width: 0;
+  flex: 1;
+}
+
+.label-row__no {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--ink-500);
+}
+
+.label-row__name {
+  margin: 2px 0 5px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-900);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.label-row__meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.label-row__sku {
+  font-size: 11px;
+  color: var(--ink-400);
+}
+
+.label-row__arrow {
+  flex: none;
+  color: #b6c4c1;
+}
+
+.label-row:hover .label-row__arrow {
+  color: var(--brand-600, #14615c);
+}
+
+.empty-block {
+  padding: 42px 12px;
+  text-align: center;
+  color: var(--ink-500);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.hidden-input {
+  display: none;
+}
+
+.evidence-preview-wrap {
+  height: 300px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f6f8f8;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.recognition-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.drawer-alert {
+  margin-bottom: 14px;
+}
+
+.unit-text {
+  margin-left: 4px;
+  color: var(--ink-500);
   font-size: 12px;
-  font-weight: 600;
 }
 
-.low-confidence {
-  color: var(--bj-warning);
-  font-weight: 700;
+.conf {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
 }
 
-.ok-confidence {
-  color: var(--bj-success);
-  font-weight: 600;
+.conf--low {
+  color: #a4661a;
+  background: #fdf3e2;
+  padding: 1px 5px;
+  border-radius: 5px;
 }
 
-@media (max-width: 860px) {
-  .check-banner {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 14px;
-  }
-
-  .check-steps {
-    width: 100%;
-  }
+.drawer-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--ink-500);
+  line-height: 1.7;
 }
 
-@media (max-width: 560px) {
-  .ocr-overview {
+@media (max-width: 1100px) {
+  .check-layout {
     grid-template-columns: 1fr;
-  }
-
-  .raw-text-meta {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 3px;
   }
 }
 </style>

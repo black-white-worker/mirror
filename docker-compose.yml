@@ -22,6 +22,16 @@ services:
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
       DB_POOL_MAX: "6"
+      # 登录态/会话缓存：compose 内部固定连 bj-redis，不依赖宿主机 Redis
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_DATABASE: "3"
+      AUTH_TOKEN_TTL_DAYS: ${AUTH_TOKEN_TTL_DAYS:-7}
+      AUTH_DEFAULT_USERNAME: ${AUTH_DEFAULT_USERNAME:-admin}
+      AUTH_DEFAULT_PASSWORD: ${AUTH_DEFAULT_PASSWORD:-admin123}
+      AUTH_DEFAULT_DISPLAY_NAME: ${AUTH_DEFAULT_DISPLAY_NAME:-演示管理员}
+      SESSION_CACHE_MINUTES: ${SESSION_CACHE_MINUTES:-30}
+      DB_INIT: ${DB_INIT:-always}
       STORAGE_TYPE: ${STORAGE_TYPE:-local}
       STORAGE_LOCAL_PATH: /app/data/upload
       MINIO_ENDPOINT: ${MINIO_ENDPOINT:-}
@@ -54,6 +64,19 @@ services:
     memswap_limit: 1g
     volumes:
       - ./data/upload:/app/data/upload
+    depends_on:
+      - redis
+    networks: [default]
+
+  # 登录 token 与核对会话缓存。只走容器内网，不映射端口；
+  # 数据可重建，所以关闭 RDB/AOF，省内存也避免落盘权限问题。
+  redis:
+    profiles: ["app"]
+    image: redis:7.4-alpine
+    container_name: bj-redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    mem_limit: 64m
     networks: [default]
 
   frontend:

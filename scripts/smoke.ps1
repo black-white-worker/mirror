@@ -6,11 +6,20 @@
 # =====================================================================
 param(
     [string]$Base = "http://127.0.0.1:8084/api",
-    [string]$Version = "2025"
+    [string]$Version = "2025",
+    [string]$Username = "admin",
+    [string]$Password = "admin123"
 )
 
 $ErrorActionPreference = "Stop"
 $script:failed = 0
+
+# 除登录与图片下载外，接口都要 Bearer token（与前端同一套账号）
+$loginJson = @{ username = $Username; password = $Password } | ConvertTo-Json -Compress
+$login = Invoke-RestMethod -Uri "$Base/auth/login" -Method Post `
+    -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($loginJson))
+if ($login.code -ne 0) { throw "登录失败：$($login.message)（Redis 是否已启动？）" }
+$Auth = @{ Authorization = "Bearer $($login.data.token)" }
 
 function Show-Step([string]$title) {
     Write-Host ""
@@ -20,7 +29,7 @@ function Show-Step([string]$title) {
 function Invoke-Api {
     param([string]$Method, [string]$Path, $Body, [string]$ContentType = "application/json; charset=utf-8")
     $uri = "$Base$Path"
-    $args = @{ Method = $Method; Uri = $uri; TimeoutSec = 60 }
+    $args = @{ Method = $Method; Uri = $uri; TimeoutSec = 60; Headers = $Auth }
     if ($null -ne $Body) {
         if ($Body -is [byte[]]) {
             $args.Body = $Body
@@ -188,12 +197,12 @@ Check "回滚后结论可复现" ($reportRolled.total -eq $report.total) "条数
 
 # ---------------------------------------------------------------- 9. 导出
 Show-Step "9. 导出 CSV"
-$csvResp = Invoke-WebRequest -Uri "$Base/labels/$($target.id)/export?version=$Version" -TimeoutSec 60
+$csvResp = Invoke-WebRequest -Uri "$Base/labels/$($target.id)/export?version=$Version" -Headers $Auth -TimeoutSec 60
 $bytes = $csvResp.Content
 if ($bytes -is [string]) { $bytes = [Text.Encoding]::UTF8.GetBytes($bytes) }
 $hasBom = $bytes.Length -gt 2 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF
 Check "CSV 带 UTF-8 BOM（Excel 不乱码）" $hasBom ("字节数=" + $bytes.Length)
-Invoke-WebRequest -Uri "$Base/labels/$($target.id)/export?version=$Version" -OutFile (Join-Path $env:TEMP "biaojing-report.csv") | Out-Null
+Invoke-WebRequest -Uri "$Base/labels/$($target.id)/export?version=$Version" -Headers $Auth -OutFile (Join-Path $env:TEMP "biaojing-report.csv") | Out-Null
 Write-Host ("  已存到 " + (Join-Path $env:TEMP "biaojing-report.csv"))
 
 # ---------------------------------------------------------------- 10. 条款库
@@ -227,7 +236,7 @@ if ($lowLabel) {
 # ---------------------------------------------------------------- 12. Excel 导出
 Show-Step "12. Excel 导出（三份）"
 function Test-Xlsx([string]$path, [string]$name) {
-    $resp = Invoke-WebRequest -Uri "$Base$path" -TimeoutSec 120
+    $resp = Invoke-WebRequest -Uri "$Base$path" -Headers $Auth -TimeoutSec 120
     $bytes = $resp.Content
     if ($bytes -is [string]) { $bytes = [Text.Encoding]::UTF8.GetBytes($bytes) }
     # xlsx 是 zip，头两字节必须是 PK
@@ -289,7 +298,7 @@ $bmp.Save($tmpImg, [System.Drawing.Imaging.ImageFormat]::Jpeg)
 $bmp.Dispose()
 
 $form = @{ file = Get-Item $tmpImg }
-$rec = Invoke-RestMethod -Uri "$Base/recognition?productName=SmokeCake&category=%E7%B3%95%E7%82%B9" -Method Post -Form $form -TimeoutSec 180
+$rec = Invoke-RestMethod -Uri "$Base/recognition?productName=SmokeCake&category=%E7%B3%95%E7%82%B9" -Method Post -Form $form -Headers $Auth -TimeoutSec 180
 $d = $rec.data
 Check "识别返回标签与字段" ($rec.code -eq 0 -and $null -ne $d.labelId -and @($d.fields).Count -ge 1) `
     ("labelId=" + $d.labelId + " 字段=" + @($d.fields).Count + " 来源=" + $d.dataSource)
@@ -299,17 +308,17 @@ $firstBox = @($d.fields)[0]
 Check "字段坐标已回到原图范围" ($firstBox.bboxX -ge 0 -and $firstBox.bboxY -ge 0 -and ($firstBox.bboxX + $firstBox.bboxW) -le 600) `
     ("bbox=" + $firstBox.bboxX + "," + $firstBox.bboxY + "," + $firstBox.bboxW + "x" + $firstBox.bboxH)
 
-$layer = Invoke-RestMethod -Uri "$Base/labels/$($d.labelId)/image" -TimeoutSec 60
+$layer = Invoke-RestMethod -Uri "$Base/labels/$($d.labelId)/image" -Headers $Auth -TimeoutSec 60
 Check "图片层可按标签回读" ($layer.code -eq 0 -and $layer.data.fields.Count -ge 1) `
     ("回读字段=" + $layer.data.fields.Count + " 来源=" + $layer.data.dataSource)
 
 $fixBody = @{ value = "250g"; version = "2025" } | ConvertTo-Json
-$fix = Invoke-RestMethod -Uri "$Base/labels/$($d.labelId)/fields/net_content/correct" -Method Post `
+$fix = Invoke-RestMethod -Uri "$Base/labels/$($d.labelId)/fields/net_content/correct" -Method Post -Headers $Auth `
     -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($fixBody)) -TimeoutSec 120
 Check "人工修正只重算依赖规则" ($fix.code -eq 0 -and $fix.data.manual -eq $true) `
     ("受影响规则=" + $fix.data.affectedRules)
 
-$metrics = Invoke-RestMethod -Uri "$Base/recognition/metrics" -TimeoutSec 60
+$metrics = Invoke-RestMethod -Uri "$Base/recognition/metrics" -Headers $Auth -TimeoutSec 60
 Check "性能指标可读" ($metrics.code -eq 0 -and $metrics.data.samples -ge 1) `
     ("样本=" + $metrics.data.samples + " P50=" + $metrics.data.p50Ms + "ms")
 

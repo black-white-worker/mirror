@@ -39,6 +39,9 @@ export interface IssueView {
   evidenceFieldKey: string
   trace: any
   clauseText: string
+  expectedDesc?: string
+  actionLevel?: string
+  suggestion?: string
 }
 
 export interface CheckReport {
@@ -61,6 +64,11 @@ export interface CheckReport {
 export const api = {
   meta: () => get('/meta'),
 
+  login: (username: string, password: string) =>
+    post('/auth/login', { username, password }, { silent: true } as any),
+  me: () => get('/auth/me', { silent: true } as any),
+  logout: () => post('/auth/logout', null, { silent: true } as any),
+
   createLabel: (req: CheckRequest) => post('/labels', req),
   listLabels: () => get('/labels'),
   getLabel: (id: number) => get(`/labels/${id}`),
@@ -74,8 +82,17 @@ export const api = {
   rectify: (id: number, fieldKey: string, value: string, version = '2025') =>
     post(`/labels/${id}/rectify`, { fieldKey, value }, { params: { version } }),
 
+  /** 核对会话：一次核对一条快照，历史结论不被后续重算覆盖 */
+  sessions: () => get('/sessions'),
+  createSession: (version = '2025', labelId?: number) =>
+    post('/sessions', null, { params: { version, ...(labelId ? { labelId } : {}) } }),
+  sessionDetail: (id: number) => get(`/sessions/${id}`),
+
   rules: (version?: string) => get('/rules', { params: { version } }),
   ruleVersions: (ruleCode: string) => get(`/rules/${ruleCode}/versions`),
+  createRule: (body: any) => post('/rules', body),
+  updateRule: (ruleCode: string, version: string, body: any) =>
+    http.put(`/rules/${ruleCode}`, body, { params: { version } }),
   explain: (ruleCode: string, labelId: number, version = '2025') =>
     get(`/rules/${ruleCode}/explain`, { params: { labelId, version } }),
   toggleRule: (id: number, enabled: boolean) =>
@@ -83,7 +100,8 @@ export const api = {
 
   clauses: (version?: string) => get('/clauses', { params: { version } }),
   clause: (standardCode: string, version: string, clauseNo: string) =>
-    get(`/clauses/${encodeURIComponent(standardCode)}/${version}/${encodeURIComponent(clauseNo)}`),
+    get(`/clauses/${encodeURIComponent(standardCode)}/${version}/${encodeURIComponent(clauseNo)}`,
+      { silent: true } as any),
 
   sandboxRun: (draftJson: string, standardVersion = '2025') =>
     post('/sandbox/run', { draftJson, standardVersion }),
@@ -122,7 +140,7 @@ export const api = {
     })
   },
   /** 图片层档案：原图/矫正图尺寸与字段四点框，报告页定位只认这里的原图坐标 */
-  labelImage: (id: number) => get(`/labels/${id}/image`),
+  labelImage: (id: number) => get(`/labels/${id}/image`, { silent: true } as any),
   /** 人工修正字段：只重算条件树里依赖该字段的规则 */
   correctField: (id: number, fieldKey: string, value: string, version = '2025', bbox?: any) =>
     post(`/labels/${id}/fields/${fieldKey}/correct`, { value, version, bbox })
@@ -133,7 +151,18 @@ export function imageUrl(key?: string): string {
   return key ? `/api/files/${key}` : ''
 }
 
-/** 导出类接口直接让浏览器下载，不经过 axios（否则要处理 blob 与文件名） */
+/** 导出类接口直接让浏览器下载，不经过 axios（否则要处理 blob 与文件名）。
+ *  浏览器地址栏带不了 Authorization 头，所以 token 走查询参数，服务端拦截器兼容读取。 */
 export function download(path: string) {
-  window.open(`/api${path}`, '_blank')
+  const token = localStorage.getItem('bj_token') || ''
+  const sep = path.includes('?') ? '&' : '?'
+  const url = `/api${path}${token ? `${sep}token=${encodeURIComponent(token)}` : ''}`
+  // 用隐藏 a 标签触发下载：window.open 会留下空白标签页
+  const link = document.createElement('a')
+  link.href = url
+  link.download = ''
+  link.rel = 'noopener'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
 }

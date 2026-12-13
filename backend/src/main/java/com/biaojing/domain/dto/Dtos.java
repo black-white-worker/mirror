@@ -21,7 +21,8 @@ public final class Dtos {
     public record IssueView(String ruleCode, String ruleName, String status, String statusLabel,
                             String severity, String clauseNo, String humanText, String actualValue,
                             String expectedValue, String evidenceFieldKey, Object trace,
-                            String clauseText) {
+                            String clauseText, String expectedDesc, String actionLevel,
+                            String suggestion) {
     }
 
     public record CheckReport(Long labelId, String labelNo, String productName, String category,
@@ -31,6 +32,14 @@ public final class Dtos {
     }
 
     public record RectifyRequest(String fieldKey, String value) {
+    }
+
+    /** 规则新增/修改：conditionJson 是条件树原文，保存前由服务端解析校验 */
+    public record RuleDraftRequest(String ruleCode, String ruleName, String standardCode,
+                                   String standardVersion, String clauseNo, String categoryScope,
+                                   String checkType, String measurementBasis, String severity,
+                                   String actionLevel, String conditionJson, String expectedDesc,
+                                   String humanText, String evidenceRef, Boolean enabled) {
     }
 
     public record RectifyResult(String fieldKey, String newValue, boolean consistent,
@@ -149,5 +158,32 @@ public final class Dtos {
 
     public record CorrectionResult(String fieldKey, String fieldValue, boolean manual,
                                    int affectedRules, List<RuleDelta> changes) {
+    }
+
+    // ---------------------------------------------------------------- 账号与核对会话（v1.2）
+
+    public record LoginRequest(String username, String password) {
+    }
+
+    public record UserView(Long id, String username, String displayName, String role) {
+    }
+
+    public record LoginResult(String token, UserView user) {
+    }
+
+    /** 会话列表行：不带 payload，列表页只关心摘要 */
+    public record SessionSummary(Long id, String standardVersion, String triggerType, String title,
+                                 int labelCount, int issueCount, int passed, int mismatch,
+                                 int needVerify, int insufficient, int internalIssues,
+                                 int packagingPending, String createdAt) {
+    }
+
+    /** 新建会话的返回：只回 id 与摘要，前端据此跳详情 */
+    public record SessionCreated(Long id, String standardVersion, String triggerType, int labelCount,
+                                 int issueCount, String createdAt) {
+    }
+
+    /** 会话详情：payload 就是当时的矩阵快照，历史会话不受后续重算影响 */
+    public record SessionDetail(SessionSummary summary, MatrixView payload) {
     }
 }

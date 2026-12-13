@@ -115,7 +115,8 @@ class MatrixServiceTest {
 
     private static Dtos.IssueView issue(String code, String status) {
         return new Dtos.IssueView(code, code, status, "不一致", "ERROR", "4.1",
-                "说明", "实际", "期望", "ingredient_text", null, "条款");
+                "说明", "实际", "期望", "ingredient_text", null, "条款",
+                "期望说明", "MUST_FIX", "整改建议");
     }
 
     private static Dtos.CheckReport report(Label label, int total, int passed, int mismatch,

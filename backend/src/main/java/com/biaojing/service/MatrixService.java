@@ -36,7 +36,14 @@ public class MatrixService {
 
     public Dtos.MatrixView build(String version) {
         List<Label> labels = labelMapper.selectList(Wrappers.<Label>lambdaQuery().orderByAsc(Label::getId));
+        return build(version, labels);
+    }
 
+    /**
+     * 指定标签集合构建矩阵。核对会话要按“当前账号的标签”建快照，
+     * 不能再用全库数据，否则会话里会混进别人的标签。
+     */
+    public Dtos.MatrixView build(String version, List<Label> labels) {
         // 规则按品类不同，矩阵取并集，不适用的格子留空
         Map<Long, List<RuleEntity>> rulesByLabel = new LinkedHashMap<>();
         Set<String> codeSet = new LinkedHashSet<>();

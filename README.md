@@ -9,8 +9,12 @@
 | 模块 | 状态 |
 | --- | --- |
 | 后端 90+ 类（引擎 / 服务 / 控制器 / 存储 / OCR 抽象 / 识别管线 / 导出台账矩阵） | 编译通过 |
-| 单元/接口测试 109 条（22 个测试类，见 3.5 对照表） | 全部通过（`mvn test`） |
-| 前端 6 个页面 + 请求层 | `npm run build` 通过；上传改为单次 `/recognition`，报告页按原图尺寸叠框 |
+| 单元/接口测试 110 条（23 个测试类，见 3.5 对照表） | 全部通过（`mvn test`） |
+| 前端 6 个页面 + 请求层 | `npm run build` 通过；报告/规则/会话改为“卡片总览 → 抽屉看细节” |
+| 账号与登录态（Redis token + label 归属隔离） | 已接入，默认 `admin/admin123` |
+| 核对会话（按账号组织、快照不随重算变化） | `check_session` 表 + Redis 缓存，会话列表/详情/跳报告已跑通 |
+| 规则新增/修改（版本化 + 绑定切换） | `/api/rules` 新增、`PUT /api/rules/{code}` 生成新版本；规则详情卡片可编辑 |
+| 抽屉与滚动可用性 | 页面动画不再保留 transform，抽屉 append-to-body；清单落库入口与下载联动已跑通 |
 | 图片识别管线（EXIF / 四点矫正 / 坐标反算 / 云-本地-预置-手动降级 / 三层落库） | 真实 HTTP 跑通，冒烟新增 6 项检查 |
 | 规则 19 条（2025 生效）/ 条款要点 10 条 / 台账 6 行 | 启动自动导入，已在本机 MySQL 跑通 |
 | 全链路冒烟 `scripts/smoke.ps1` | 15 组检查通过，连跑结果一致 |
@@ -42,7 +46,7 @@ S:\food
 │     │  ├─ recognition/            EXIF/矫正/压缩、坐标反算、OCR 降级链、结构化、三层落库
 │     │  ├─ storage/                StorageService 抽象 + Local + MinIO
 │     │  ├─ service/                核对、规则、条款、沙箱、换版、台账、矩阵、导出、种子
-│     │  └─ controller/             8 个 REST 控制器
+│     │  └─ controller/             10 个 REST 控制器（含账号、会话）
 │     └─ resources
 │        ├─ application.yml         全部配置键外置为 ${ENV:默认值}
 │        ├─ db/schema.sql           业务表 DDL（幂等，无 DROP）
@@ -80,7 +84,16 @@ FLUSH PRIVILEGES;
 
 建表不用手动执行：应用启动时跑 `db/schema.sql`（幂等、不含 DROP）。要推倒重建用 `db/reset.sql` + `db/schema.sql`。
 
-### 2. 后端
+### 2. Redis（一次性，登录态与会话缓存）
+
+```powershell
+docker run -d --name bj-redis -p 6379:6379 redis:7.4-alpine --save '' --appendonly no
+docker exec bj-redis redis-cli ping   # 期望 PONG
+```
+
+用 db3，不落盘：登录 token 和会话缓存都可以重建，不需要持久化。连接串在 `application.yml` 的 `spring.data.redis`，默认 `localhost:6379/db3`。
+
+### 3. 后端
 
 ```powershell
 cd S:\food
@@ -89,7 +102,7 @@ cd S:\food
 
 `local.cmd backend` 会自动使用 `B:\Java\jdk-21` 和项目约定的 Maven，再执行 `spring-boot:run`，不需要每次手写 `JAVA_HOME` 和完整 Maven 路径。默认连 `localhost:3306/biaojing`（账号 biaojing/biaojing）。要换库只改环境变量 `DB_URL` / `DB_USERNAME` / `DB_PASSWORD`，不改代码。
 
-### 3. 前端
+### 4. 前端
 
 ```powershell
 cd S:\food
@@ -107,7 +120,9 @@ npm run dev
 
 dev server 绑 `0.0.0.0`：Vite 默认只绑 `::1`，用 `127.0.0.1` 访问会被系统拒绝。
 
-### 4. 冒烟（每次改完跑一遍）
+第一次打开会跳登录页，默认账号 **admin / admin123**（`DataBootstrap` 首次启动自动建，可用 `AUTH_DEFAULT_USERNAME` / `AUTH_DEFAULT_PASSWORD` 覆盖）。token 存 localStorage、7 天有效；Redis 没起时登录接口会返回 503，先按上面第 2 步启动 `bj-redis`。
+
+### 5. 冒烟（每次改完跑一遍）
 
 ```powershell
 pwsh -NoProfile -File S:\food\scripts\smoke.ps1
@@ -115,14 +130,14 @@ pwsh -NoProfile -File S:\food\scripts\smoke.ps1
 
 按真实调用顺序走 15 组检查：元信息 → 种子标签 → 文本建标签 → 核对统计自洽 → 轨迹可解释 → 整改模拟 → 换版 diff → 台账过渡期 → 沙箱发布/回滚 → CSV BOM → 条款库 → 低置信度转需核实 → 三份 xlsx → 整改清单落库与勾选 → 批量矩阵 → 图片上传与 OCR。脚本可重复执行，连跑结果一致。
 
-### 5. 单测（改引擎或服务必跑）
+### 6. 单测（改引擎或服务必跑）
 
 ```powershell
 cd S:\food\backend
 & "B:\Maven\apache-maven-3.9.14\bin\mvn.cmd" test
 ```
 
-共 22 个测试类、109 条用例，按"功能 ↔ 测试类"一一对应，不做无意义的覆盖率凑数：
+共 23 个测试类、110 条用例，按"功能 ↔ 测试类"一一对应，不做无意义的覆盖率凑数：
 
 | 功能 | 测试类 | 条数 | 守住什么 |
 | --- | --- | --- | --- |
@@ -150,7 +165,7 @@ cd S:\food\backend
 
 端到端不放在 JUnit 里（要真库真端口），由 `scripts/smoke.ps1` 的 15 组检查承担；两者分工：单测守逻辑分支，冒烟守接口串联。
 
-### 6. 本地开发与本地 Docker 部署
+### 7. 本地开发与本地 Docker 部署
 
 日常写代码用源码模式，入口是 `local.cmd dev` 或 `local.cmd backend`；只有验证容器化部署时才用默认的 `local.cmd`。
 
@@ -216,6 +231,8 @@ cd S:\food
 
 | 分组 | 接口 |
 | --- | --- |
+| 账号 | `POST /auth/login`、`GET /auth/me`、`POST /auth/logout`（除 `/auth/login`、`/files/**` 外全部要 Bearer token） |
+| 会话 | `GET /sessions`、`POST /sessions`（version + 可选 labelId）、`GET /sessions/{id}` |
 | 标签 | `POST /labels`、`POST /labels/image`、`GET /labels`、`GET /labels/{id}`、`GET /labels/{id}/fields`、`PUT /labels/{id}/fields/{fieldKey}` |
 | 识别 | `POST /recognition`（multipart：file + productName/category/skuCode/captureNote）、`GET /labels/{id}/image`、`POST /labels/{id}/fields/{fieldKey}/correct`、`GET /recognition/metrics`、`GET /recognition/samples` |
 | 核对 | `POST /labels/{id}/check?version=`、`GET /labels/{id}/report?version=`、`POST /labels/{id}/rectify?version=`、`GET /labels/{id}/export?version=`(CSV)、`GET /labels/{id}/export.xlsx`、`GET /labels/statuses` |
@@ -243,6 +260,9 @@ CLOUD_OCR_ENDPOINT / CLOUD_OCR_API_KEY / CLOUD_OCR_TIMEOUT_MS
 RECOGNITION_MAX_BYTES / RECOGNITION_CACHE / RECOGNITION_PRESET / RECOGNITION_LOCAL / RECOGNITION_CLOUD
 CONFIDENCE_THRESHOLD=0.85
 IMPLEMENT_DATE=2027-03-16
+REDIS_HOST / REDIS_PORT / REDIS_DATABASE / REDIS_PASSWORD
+AUTH_TOKEN_TTL_DAYS=7 / AUTH_DEFAULT_USERNAME / AUTH_DEFAULT_PASSWORD
+SESSION_CACHE_MINUTES=30
 UPLOAD_MAX_FILE=20MB
 APP_SEED=true
 ```
@@ -265,7 +285,7 @@ APP_SEED=true
 4. **整改模拟仍不落库**：`POST /rectify` 只在内存里算“改完会怎样”；确认改法才走 `correct` 或 `PUT` 落库。
 5. **糖没有 NRV**：返回“需核实”，是刻意边界，答辩可讲“不硬凑结论”。
 6. **置信度已接进判定链路**：字段置信度低于 `CONFIDENCE_THRESHOLD`，该字段参与的规则一律抬到“需核实”，理由标 `LOW_CONFIDENCE`，不会混进“不一致”。
-7. **无用户体系**：单机单用户，符合纲领“不做多用户”。
+7. **账号是轻量自建体系**：用户名 + BCrypt 密码，登录态放 Redis（7 天），标签按 `owner_id` 隔离；不引入 Spring Security 全家桶，也不做角色/团队/审批。Redis 只存 token 与会话缓存，掉电可重建。
 8. **条款库是要点摘录，不是标准原文**：`clauses.json` 里 10 条都是自写摘要、`sourceUrl` 留空，界面与报告均标“要点摘录”。正式对外前必须换成核对过的条款文本或购买标准授权。
 9. **未做**：手写体识别、多标签拼接、多语言、包装设计生成、“识别即判定”、多用户/权限、化妆品与药品扩域、GB 2760 全量添加剂判定、ERP/设计工具对接、装饰性大屏。
 
@@ -289,6 +309,50 @@ APP_SEED=true
 
 ---
 
-## 九、部署（待明日确认服务器后执行）
+## 九、v0.2 信息架构（2026-12-13 重构）
+
+目标：每个页面只回答一个问题，细节收进抽屉，避免“一屏塞满”。
+
+| 页面 | 现在只做一件事 | 点开之后 |
+| --- | --- | --- |
+| 标签核对 `/check` | 上传/粘贴、看标签列表；整行可点，直接进报告 | 上传照片 → 识别结果抽屉（图片可选，不是必填） |
+| 核对报告 `/report/:id` | 6 张等高卡片：证据位置、问题清单、整改模拟、换版差异、整改清单、报告与导出 | 问题抽屉（规范描述 + 整改建议 + 实际/期望 + 判定轨迹）、整改造法试算、差异/清单/导出抽屉 |
+| 规则实验室 `/lab` | 去重后的规则表（搜索、版本、状态），可新增规则 | 规则详情：规则信息、条款要点、期望值说明、条件树、真实标签试算、版本历史；每张卡可编辑，保存生成新版本 |
+| 核对会话 `/matrix` | 历史会话列表（谁、何时、什么版本、多少问题） | 会话详情：按标签逐行列出结论；`查看报告` 单独按钮跳报告，点行只展开规则明细 |
+| 换版台账 `/ledger` | SKU × 包装状态的过渡期清单 | — |
+
+配套的三处底层改动：`check_session` 保存整次核对快照（后续重算不覆盖历史）；报告页只显示原图、不再叠坐标框，缩略图 86×112、点开看大图；切页回到顶部并强制解开 `body` 滚动锁，避免“识别完滚不动”。
+
+---
+
+## 十、v0.3 可用性修复（2026-12-13）
+
+1. 标签列表去掉“报告/核对”两个按钮，整行可点进报告；重新核对统一走报告页的“重新核对”，仍会生成会话快照。
+2. 规则实验室支持新增规则（v1 + 绑定）和修改规则（生成新版本、切换绑定、保留历史）；规则详情的规则信息、条款要点、期望值说明、条件树均可打开编辑。
+3. 抽屉定位修复：页面入场动画曾保留 `transform`，使 `position:fixed` 的抽屉以整页为包含块，滚动后抽屉跑到屏幕外、只露一部分。现在页面只做透明度动画，抽屉 `append-to-body`、宽度 96vw，滚动锁交给 `el-drawer` 的 `lock-scroll`，关闭后 `body` 恢复 `overflow:auto`。
+4. 整改清单“落库”入口：换版差异抽屉、整改清单空态、报告与导出里的清单下载都有显式按钮；未落库时点下载会先生成再导出，落库后卡片与 `13 条` 统计同步更新。
+
+---
+
+## 十一、部署（待明日确认服务器后执行）
 
 见 `docs/部署前待确认清单.md`。核心顺序：确认备案与内存余量 → 决定升配或新购 → 建库建用户 → `docker compose --profile app up -d --build` → 安全组放行 22/80/8083 → 网关加标镜 server_name。
+
+---
+
+## 十二、技术栈清单
+
+**后端**
+Java 17（源码级别，本机运行 JDK 21）· Spring Boot 3.3.5（Web MVC / Validation / Test）· MyBatis-Plus 3.5.7 · Jackson（条件树 JSON）· Lombok · Apache POI 5.3.0（xlsx）· spring-security-crypto（BCrypt）· Maven 3.9.14
+
+**数据与中间件**
+MySQL 9.6（utf8mb4，本地库 `biaojing`）· Redis 7.4（db3，只存登录 token 与会话缓存，不持久化）· HikariCP 连接池 · 可选 MinIO（对象存储实现，当前用本地磁盘）
+
+**图像与识别**
+OpenCV 4.9（四点透视矫正）· metadata-extractor 2.19（EXIF 方向）· 自研 OCR 抽象（云 / 本地 HTTP / 预置 / 手动四级降级）· 可选 Python FastAPI + PaddleOCR 微服务（`ocr-service/`）
+
+**前端**
+Vue 3.4（`<script setup>` + TypeScript 5.5）· Vite 5.4 · Element Plus 2.8 + `@element-plus/icons-vue` · Vue Router 4（路由守卫、登录态）· Axios 1.7（统一解包、token 注入、401 处理）· ECharts 5.5（已装依赖）· 自研 CSS 设计变量与卡片/抽屉布局（无额外 UI 框架）
+
+**工程与部署**
+Docker / Docker Compose（后端、前端 Nginx、Redis、可选 OCR）· Nginx（静态资源与反向代理）· PowerShell 冒烟脚本 · JUnit 5 + Mockito（23 个测试类）· 本地开发：后端 8084 / 前端 5173 / Redis 6379 / MySQL 3306

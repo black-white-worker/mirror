@@ -1,371 +1,504 @@
 <template>
-  <div v-if="report" class="page">
+  <div v-if="report" class="page report-page">
     <PageHeader
-      kicker="CHECK REPORT"
+      :kicker="`CHECK REPORT · ${report.standardVersion} 版`"
       :title="`${report.labelNo} · ${report.productName}`"
-      :description="`品类 ${report.category} · 标准版本 ${report.standardVersion} · 生成于 ${report.generatedAt}`"
+      :description="`品类 ${report.category} · 生成于 ${report.generatedAt} · 共 ${report.total} 条规则`"
     >
       <template #actions>
-        <el-radio-group v-model="version" size="small" @change="reload">
-          <el-radio-button value="2011">2011 版</el-radio-button>
-          <el-radio-button value="2025">2025 版</el-radio-button>
+        <el-button @click="router.push('/check')">返回核对台</el-button>
+        <el-radio-group v-model="version" size="small">
+          <el-radio-button label="2011" value="2011">2011 版</el-radio-button>
+          <el-radio-button label="2025" value="2025">2025 版</el-radio-button>
         </el-radio-group>
-        <el-button size="small" @click="recheck" :loading="loading">重新核对</el-button>
-        <el-button size="small" type="primary" plain @click="exportXlsx">导出 Excel</el-button>
-        <el-button size="small" plain @click="exportCsv">导出 CSV</el-button>
+        <el-button type="primary" :loading="rechecking" @click="recheck">重新核对</el-button>
       </template>
     </PageHeader>
 
-    <el-alert :title="report.safeNotice" type="warning" :closable="false" show-icon class="notice" />
-
-    <div class="bj-stat-grid">
-      <div v-for="s in statCards" :key="s.key" class="bj-stat" :class="s.cls">
-        <div class="bj-stat__num">{{ s.value }}</div>
-        <div class="bj-stat__label">{{ s.label }}</div>
+    <div class="report-stats">
+      <div class="report-stat">
+        <div class="report-stat__num">{{ report.total }}</div>
+        <div class="report-stat__label">规则总数</div>
+      </div>
+      <div class="report-stat report-stat--pass">
+        <div class="report-stat__num">{{ report.passed }}</div>
+        <div class="report-stat__label">已通过</div>
+      </div>
+      <div class="report-stat report-stat--fail">
+        <div class="report-stat__num">{{ report.mismatch }}</div>
+        <div class="report-stat__label">不一致</div>
+      </div>
+      <div class="report-stat report-stat--warn">
+        <div class="report-stat__num">{{ report.needVerify }}</div>
+        <div class="report-stat__label">需核实</div>
+      </div>
+      <div class="report-stat report-stat--muted">
+        <div class="report-stat__num">{{ report.insufficient }}</div>
+        <div class="report-stat__label">信息不足</div>
+      </div>
+      <div class="report-stat">
+        <div class="report-stat__num">{{ report.issues.length }}</div>
+        <div class="report-stat__label">问题条目</div>
       </div>
     </div>
 
-    <div class="report-layout">
-      <div class="bj-stack">
-        <el-card shadow="never" class="evidence">
-          <template #header>
-            <div class="card-head">
-              <div class="evidence-title">
-                <span class="bj-card-title">证据位置</span>
-                <el-tag size="small" effect="plain">原图坐标</el-tag>
-              </div>
-              <el-switch v-model="showBoxes" active-text="显示坐标框" size="small" />
-            </div>
-          </template>
-
-          <div v-if="report.imageKey" class="stage">
-            <img :src="imageUrl(report.imageKey)" class="shot" alt="标签原图" />
-            <div
-              v-for="f in boxFields"
-              :key="f.fieldKey"
-              v-show="showBoxes"
-              class="box"
-              :class="{ active: f.fieldKey === activeField }"
-              :style="boxStyle(f)"
-            >
-              <span class="box-tag">{{ f.fieldLabel || f.fieldKey }}</span>
-            </div>
+    <div class="module-grid">
+      <ModuleCard title="证据位置" hint="只展示原图，不再叠加坐标框" :interactive="!!report.imageKey" @open="imageOpen = true">
+        <div v-if="report.imageKey" class="evidence-row">
+          <div class="evidence-thumb">
+            <img :src="imageUrl(report.imageKey)" alt="标签原图" />
           </div>
-
-          <div v-else class="stage schematic">
-            <div class="schematic-note">
-              示例标签没有附原图，这里按识别坐标画出示意位置；接真实 OCR 后会叠在照片上。
-            </div>
-            <div
-              v-for="f in boxFields"
-              :key="f.fieldKey"
-              class="box"
-              :class="{ active: f.fieldKey === activeField }"
-              :style="boxStyle(f)"
-            >
-              <span class="box-tag">{{ f.fieldLabel || f.fieldKey }}</span>
-            </div>
-          </div>
-
           <div class="evidence-meta">
-            <span>画布 {{ imgW }} × {{ imgH }}</span>
-            <span>{{ boxFields.length }} 个可定位字段</span>
-            <span>低置信度阈值 &lt; {{ threshold }}</span>
+            <p class="evidence-meta__title">标签原图已存档</p>
+            <p class="evidence-meta__sub">缩略图只用于快速定位</p>
+            <p class="evidence-meta__hint">点开卡片看完整大图，可放大、可新窗口打开。</p>
           </div>
-          <div class="bj-muted evidence-hint">
-            点右侧结论里的“定位”会高亮对应字段；低置信度字段会标黄。
+        </div>
+        <div v-else class="evidence-thumb__hint">
+          本标签是文字录入，没有原图。图片是可选素材，不影响规则核对；<br />需要留档可在核对台上传照片重新识别。
+        </div>
+        <template #footer>
+          <span>{{ report.imageKey ? '点击查看大图' : '无原图（可选）' }}</span>
+          <el-tag v-if="report.imageKey" size="small" effect="plain">缩略图</el-tag>
+        </template>
+      </ModuleCard>
+
+      <ModuleCard
+        title="问题清单"
+        hint="点开看规范描述与整改建议"
+        :badge="report.issues.length"
+        @open="issueOpen = true"
+      >
+        <template v-if="report.issues.length">
+          <div v-for="issue in report.issues.slice(0, 3)" :key="issue.ruleCode" class="mini-issue">
+            <span class="mini-issue__code">{{ issue.ruleCode }}</span>
+            <span class="mini-issue__name">{{ issue.ruleName }}</span>
+            <StatusBadge :status="issue.status" />
           </div>
-        </el-card>
+        </template>
+        <div v-else class="module-card__empty">全部规则通过，没有需要处理的条目。</div>
+        <template #footer>
+          <span>{{ report.mismatch }} 条不一致 · {{ report.needVerify }} 条需核实</span>
+          <span>查看全部 →</span>
+        </template>
+      </ModuleCard>
 
-        <el-card shadow="never">
-          <template #header>
-            <div class="card-head">
-              <div class="evidence-title">
-                <span class="bj-card-title">整改模拟</span>
-                <span class="bj-muted">只在内存里算，不落库</span>
-              </div>
-              <el-tag size="small" type="info" effect="plain">反事实试算</el-tag>
-            </div>
-          </template>
-          <el-form label-position="top" size="small">
-            <el-form-item label="字段">
-              <el-select v-model="rectifyForm.fieldKey" filterable style="width: 100%">
-                <el-option
-                  v-for="f in fields"
-                  :key="f.fieldKey"
-                  :label="`${f.fieldLabel || f.fieldKey}（${f.fieldKey}）`"
-                  :value="f.fieldKey"
-                />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="改成">
-              <el-input v-model="rectifyForm.value" type="textarea" :rows="3" />
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" :loading="rectifying" @click="runRectify">模拟整改</el-button>
-              <el-button :disabled="!rectifyResult" @click="applyRectify">
-                确认保存（只重算依赖规则）
-              </el-button>
-            </el-form-item>
-          </el-form>
-
-          <div v-if="rectifyResult" class="rectify">
-            <div class="rectify-summary">
-              <div class="rectify-metric">
-                <span>局部 / 全量</span>
-                <el-tag :type="rectifyResult.consistent ? 'success' : 'danger'" size="small">
-                  {{ rectifyResult.consistent ? '一致' : '不一致' }}
-                </el-tag>
-              </div>
-              <div class="rectify-metric">
-                <span>已解决</span>
-                <strong>{{ rectifyResult.solved.length }}</strong>
-              </div>
-              <div class="rectify-metric">
-                <span>仍存在</span>
-                <strong>{{ rectifyResult.remaining.length }}</strong>
-              </div>
-              <div class="rectify-metric">
-                <span>新增</span>
-                <strong>{{ rectifyResult.added.length }}</strong>
-              </div>
-            </div>
-            <div v-for="i in rectifyResult.solved" :key="'s' + i.ruleCode" class="rect-item solved">
-              {{ i.ruleCode }} {{ i.ruleName }} → {{ i.statusLabel }}
-            </div>
-            <div v-for="i in rectifyResult.remaining" :key="'r' + i.ruleCode" class="rect-item">
-              {{ i.ruleCode }} {{ i.ruleName }} 仍为 {{ i.statusLabel }}
-            </div>
-            <div v-for="i in rectifyResult.added" :key="'a' + i.ruleCode" class="rect-item added">
-              {{ i.ruleCode }} {{ i.ruleName }} 新增 {{ i.statusLabel }}
-            </div>
+      <ModuleCard title="整改模拟" hint="只算内存，不落库，可反复试" @open="openRectify()">
+        <template v-if="rectifyResult">
+          <div class="mini-issue">
+            <span class="mini-issue__name">已解决 {{ rectifyResult.solved.length }} 条</span>
+            <span class="mini-issue__name">仍存在 {{ rectifyResult.remaining.length }} 条</span>
           </div>
-        </el-card>
-      </div>
-
-      <div class="bj-stack">
-        <el-card shadow="never">
-          <template #header>
-            <div class="card-head">
-              <div class="evidence-title">
-                <span class="bj-card-title">问题清单</span>
-                <el-tag size="small" effect="plain">{{ report.issues.length }}</el-tag>
-              </div>
-              <span class="bj-muted">展开看逐节点轨迹与条款要点</span>
-            </div>
-          </template>
-
-          <el-table
-            :data="report.issues"
-            size="small"
-            row-key="ruleCode"
-            :expand-row-keys="expanded"
-            empty-text="当前版本没有待处理问题"
-            @expand-change="onExpand"
-          >
-            <el-table-column type="expand">
-              <template #default="{ row }">
-                <div class="detail">
-                  <div class="detail-block">
-                    <div class="detail-title">判定轨迹</div>
-                    <TraceTree v-if="row.trace" :node="row.trace" />
-                    <div v-else class="bj-muted">无轨迹（策略结果直接给出）</div>
-                  </div>
-                  <div class="detail-block">
-                    <div class="detail-title">条款依据 · {{ row.clauseNo }}</div>
-                    <div class="clause">{{ row.clauseText || '条款库未收录该条款，请核对标准正式文本' }}</div>
-                    <div class="bj-muted detail-human">{{ row.humanText }}</div>
-                  </div>
-                  <div class="detail-actions">
-                    <el-button
-                      v-if="row.evidenceFieldKey"
-                      size="small"
-                      @click="locate(row.evidenceFieldKey)"
-                    >
-                      在证据区定位 {{ row.evidenceFieldKey }}
-                    </el-button>
-                    <el-button size="small" @click="prefillRectify(row)">拿这条去模拟整改</el-button>
-                  </div>
-                </div>
-              </template>
-            </el-table-column>
-            <el-table-column label="规则" min-width="220">
-              <template #default="{ row }">
-                <div class="rule-code">{{ row.ruleCode }}</div>
-                <div class="rule-name">{{ row.ruleName }}</div>
-              </template>
-            </el-table-column>
-            <el-table-column label="状态" width="96">
-              <template #default="{ row }">
-                <StatusBadge :status="row.status" :label="row.statusLabel" />
-              </template>
-            </el-table-column>
-            <el-table-column prop="clauseNo" label="条款" width="74" />
-            <el-table-column label="实际 / 期望" min-width="200">
-              <template #default="{ row }">
-                <div class="actual">{{ row.actualValue || '—' }}</div>
-                <div class="expected">期望：{{ row.expectedValue || '—' }}</div>
-              </template>
-            </el-table-column>
-          </el-table>
-        </el-card>
-
-        <el-card shadow="never">
-          <template #header>
-            <div class="card-head">
-              <div class="evidence-title">
-                <span class="bj-card-title">换版差异</span>
-                <span class="bj-muted">{{ diffFrom }} → {{ diffTo }}</span>
-              </div>
-              <div class="bj-toolbar__group">
-                <el-button size="small" @click="loadDiff">重新计算</el-button>
-                <el-button size="small" type="primary" plain @click="makePlan" :loading="planning">
-                  生成整改清单
-                </el-button>
-                <el-button size="small" plain @click="exportPlan">导出清单</el-button>
-              </div>
-            </div>
-          </template>
-
-          <el-table :data="diff?.items || []" size="small" max-height="260" empty-text="暂无换版差异">
-            <el-table-column prop="ruleCode" label="规则" width="130" />
-            <el-table-column prop="changeType" label="变化" width="100">
-              <template #default="{ row }">
-                <el-tag size="small" :type="row.changeType === 'REPEALED' ? 'info' : 'warning'">
-                  {{ row.changeType }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column prop="affectedField" label="字段" width="130" />
-            <el-table-column prop="action" label="建议动作" />
-            <el-table-column label="前后结论" width="150">
-              <template #default="{ row }">
-                {{ row.beforeStatus || '—' }} → {{ row.afterStatus || '—' }}
-              </template>
-            </el-table-column>
-          </el-table>
-
-          <div v-if="planItems.length" class="plan">
-            <div class="plan-title">
-              整改清单
-              <span class="bj-mono">{{ planItems.filter(i => i.done).length }}/{{ planItems.length }}</span>
-              <span class="bj-muted">已完成</span>
-            </div>
-            <el-table :data="planItems" size="small" max-height="240">
-              <el-table-column prop="ruleCode" label="规则" width="130" />
-              <el-table-column prop="action" label="动作" />
-              <el-table-column label="已完成" width="80">
-                <template #default="{ row }">
-                  <el-checkbox :model-value="row.done" @change="(v:any) => toggleDone(row, v)" />
-                </template>
-              </el-table-column>
-            </el-table>
+          <div class="mini-issue">
+            <span class="mini-issue__name">新增 {{ rectifyResult.added.length }} 条</span>
+            <el-tag size="small" :type="rectifyResult.consistent ? 'success' : 'danger'" effect="plain">
+              {{ rectifyResult.consistent ? '局部/全量一致' : '局部/全量不一致' }}
+            </el-tag>
           </div>
-        </el-card>
-      </div>
+          <div class="mini-issue"><span class="mini-issue__name">{{ rectifyResult.fieldKey }} → {{ rectifyResult.newValue }}</span></div>
+        </template>
+        <div v-else class="module-card__empty">
+          选一个字段改成期望值，先看问题会不会消失，再决定是否保存。
+        </div>
+        <template #footer>
+          <span>不写库</span>
+          <span>开始试算 →</span>
+        </template>
+      </ModuleCard>
+
+      <ModuleCard title="换版差异" hint="2011 → 2025 的规则级变化" :badge="diffItems.length" @open="migrationOpen = true">
+        <div class="tag-row">
+          <el-tag size="small" type="success" effect="plain">新增 {{ diff?.added ?? 0 }}</el-tag>
+          <el-tag size="small" type="info" effect="plain">废除 {{ diff?.removed ?? 0 }}</el-tag>
+          <el-tag size="small" type="warning" effect="plain">变化 {{ diff?.changed ?? 0 }}</el-tag>
+        </div>
+        <div class="mini-issue">
+          <span class="mini-issue__name">已落库整改清单 {{ planItems.length }} 条</span>
+        </div>
+        <template #footer>
+          <span>规则级差异</span>
+          <span>查看并生成清单 →</span>
+        </template>
+      </ModuleCard>
+
+      <ModuleCard title="整改清单" hint="落库的行动项，勾选只记录人工确认" :badge="`${planDone}/${planItems.length}`" @open="planOpen = true">
+        <template v-if="planItems.length">
+          <div class="mini-issue"><span class="mini-issue__name">已完成 {{ planDone }} 条</span></div>
+          <el-progress :percentage="planPercent" :stroke-width="8" :show-text="false" />
+          <div class="mini-issue"><span class="mini-issue__name">待处理 {{ planItems.length - planDone }} 条</span></div>
+        </template>
+        <div v-else class="module-card__empty">
+          <p style="margin: 0 0 8px">还没有落库清单。生成后才会写进数据库，供勾选和导出。</p>
+          <el-button size="small" type="primary" :loading="planning" @click.stop="generatePlan">生成整改清单（落库）</el-button>
+        </div>
+        <template #footer>
+          <span>{{ planItems.length ? `${planPercent}% 完成` : '未生成' }}</span>
+          <span>{{ planItems.length ? '查看清单 →' : '先落库 →' }}</span>
+        </template>
+      </ModuleCard>
+
+      <ModuleCard title="报告与导出" hint="Excel 给品控，CSV 给系统对接" @open="exportOpen = true">
+        <div class="drawer-kv">
+          <dt>标准版本</dt>
+          <dd>{{ report.standardVersion }} 版 · {{ report.total }} 条规则</dd>
+          <dt>生成时间</dt>
+          <dd>{{ report.generatedAt }}</dd>
+          <dt>数据来源</dt>
+          <dd>{{ report.imageKey ? '图片识别 + 规则引擎' : '文字录入 + 规则引擎' }}</dd>
+        </div>
+        <template #footer>
+          <span>辅助核对，不构成合规认定</span>
+          <span>导出 →</span>
+        </template>
+      </ModuleCard>
     </div>
+
+    <el-alert class="safe-notice" :title="report.safeNotice" type="info" :closable="false" show-icon />
+
+    <!-- 证据大图 -->
+    <el-dialog v-model="imageOpen" title="标签原图" width="920px" append-to-body>
+      <img v-if="report.imageKey" :src="imageUrl(report.imageKey)" class="evidence-preview" alt="标签原图" />
+      <template #footer>
+        <el-button @click="imageOpen = false">关闭</el-button>
+        <el-button type="primary" @click="openImageTab">新窗口打开</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 问题清单 -->
+    <DetailDrawer
+      v-model="issueOpen"
+      title="问题清单"
+      :subtitle="`${report.issues.length} 条待处理 · ${report.standardVersion} 版`"
+      size="820px"
+    >
+      <div v-if="!report.issues.length" class="module-card__empty" style="margin: 40px 0">
+        全部规则通过，没有需要处理的条目。
+      </div>
+
+      <article v-for="issue in report.issues" :key="issue.ruleCode" class="issue-card">
+        <div class="issue-card__head">
+          <span class="issue-card__code" title="规则编号：BJ- 前缀表示标镜内置规则，中段是类别（DATE 日期、NUT 营养、CLM 声称…），末段是序号">{{ issue.ruleCode }}</span>
+          <span class="issue-card__name">{{ issue.ruleName }}</span>
+          <StatusBadge :status="issue.status" />
+          <span class="issue-card__clause">条款 {{ issue.clauseNo || '—' }}</span>
+        </div>
+
+        <div class="issue-card__body">
+          <p class="drawer-text">{{ issue.humanText }}</p>
+
+          <dl class="drawer-kv">
+            <dt>实际值</dt>
+            <dd>{{ issue.actualValue || '（缺失）' }}</dd>
+            <dt>期望</dt>
+            <dd>{{ issue.expectedDesc || issue.expectedValue || '—' }}</dd>
+            <template v-if="issue.expectedValue && issue.expectedDesc && issue.expectedValue !== issue.expectedDesc">
+              <dt>判定口径</dt>
+              <dd class="drawer-kv__muted">{{ issue.expectedValue }}</dd>
+            </template>
+            <dt>处置级别</dt>
+            <dd>{{ actionLabel(issue.actionLevel) }}</dd>
+          </dl>
+
+          <div>
+            <h5 class="drawer-section__title">规范描述（要点摘录，非标准原文）</h5>
+            <p class="drawer-quote">{{ issue.clauseText || '条款库未收录该条款，请以标准正式文本为准。' }}</p>
+          </div>
+
+          <div class="suggestion-box">{{ issue.suggestion || '按期望值修正后重新核对。' }}</div>
+
+          <div class="tag-row">
+            <el-button size="small" type="primary" plain @click="openRectify(issue)">拿这条去模拟整改</el-button>
+            <el-button v-if="report.imageKey" size="small" plain @click="imageOpen = true">查看原图</el-button>
+            <el-popover placement="bottom-start" :width="520" trigger="click">
+              <template #reference>
+                <el-button size="small" text>判定轨迹</el-button>
+              </template>
+              <pre class="trace-json">{{ prettyTrace(issue.trace) }}</pre>
+            </el-popover>
+          </div>
+        </div>
+      </article>
+    </DetailDrawer>
+
+    <!-- 整改模拟 -->
+    <DetailDrawer
+      v-model="rectifyOpen"
+      title="整改模拟"
+      subtitle="只在内存里算，不落库；确认后才写字段并重算依赖规则"
+      size="760px"
+    >
+      <div class="drawer-section">
+        <h4 class="drawer-section__title">改一个字段试试</h4>
+        <el-form label-position="top">
+          <el-form-item label="字段">
+            <el-select v-model="rectifyForm.fieldKey" filterable placeholder="选择要改的字段" style="width: 100%">
+              <el-option v-for="f in fields" :key="f.fieldKey" :label="`${f.fieldLabel}（${f.fieldKey}）`" :value="f.fieldKey" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="改成">
+            <el-input v-model="rectifyForm.value" type="textarea" :rows="2" :placeholder="rectifyPlaceholder" />
+          </el-form-item>
+          <el-button type="primary" :loading="rectifying" @click="runRectify">反事实试算</el-button>
+          <el-button :disabled="!rectifyResult" type="success" plain :loading="applying" @click="applyRectify">
+            确认保存（只重算依赖规则）
+          </el-button>
+        </el-form>
+      </div>
+
+      <template v-if="rectifyResult">
+        <div class="drawer-section">
+          <h4 class="drawer-section__title">一致性校验</h4>
+          <el-alert
+            :type="rectifyResult.consistent ? 'success' : 'error'"
+            :closable="false"
+            show-icon
+            :title="rectifyResult.consistent ? '局部重算与全量重算一致，可以保存' : '局部与全量不一致，先别保存，这是引擎缺陷'"
+          />
+        </div>
+
+        <div class="drawer-section">
+          <h4 class="drawer-section__title">已解决 {{ rectifyResult.solved.length }}</h4>
+          <p v-if="!rectifyResult.solved.length" class="drawer-text">没有条目被解决。</p>
+          <div v-for="item in rectifyResult.solved" :key="item.ruleCode" class="mini-issue">
+            <span class="mini-issue__code">{{ item.ruleCode }}</span>
+            <span class="mini-issue__name">{{ item.ruleName }}</span>
+            <StatusBadge :status="item.status" />
+          </div>
+        </div>
+
+        <div class="drawer-section">
+          <h4 class="drawer-section__title">仍存在 {{ rectifyResult.remaining.length }}</h4>
+          <p v-if="!rectifyResult.remaining.length" class="drawer-text">没有残留问题。</p>
+          <div v-for="item in rectifyResult.remaining" :key="item.ruleCode" class="mini-issue">
+            <span class="mini-issue__code">{{ item.ruleCode }}</span>
+            <span class="mini-issue__name">{{ item.ruleName }}</span>
+            <StatusBadge :status="item.status" />
+          </div>
+        </div>
+
+        <div class="drawer-section">
+          <h4 class="drawer-section__title">新增 {{ rectifyResult.added.length }}</h4>
+          <p v-if="!rectifyResult.added.length" class="drawer-text">没有改出新问题。</p>
+          <div v-for="item in rectifyResult.added" :key="item.ruleCode" class="mini-issue">
+            <span class="mini-issue__code">{{ item.ruleCode }}</span>
+            <span class="mini-issue__name">{{ item.ruleName }}</span>
+            <StatusBadge :status="item.status" />
+          </div>
+        </div>
+      </template>
+    </DetailDrawer>
+
+    <!-- 换版差异 -->
+    <DetailDrawer
+      v-model="migrationOpen"
+      title="换版差异"
+      subtitle="2011 → 2025：同一条规则在两版下的结论变化"
+      size="920px"
+    >
+      <div class="tag-row" style="margin-bottom: 12px">
+        <el-tag size="small" type="success" effect="plain">新增 {{ diff?.added ?? 0 }}</el-tag>
+        <el-tag size="small" type="info" effect="plain">废除 {{ diff?.removed ?? 0 }}</el-tag>
+        <el-tag size="small" type="warning" effect="plain">变化 {{ diff?.changed ?? 0 }}</el-tag>
+        <el-button size="small" @click="loadDiff">重新计算</el-button>
+        <el-button size="small" type="primary" :loading="planning" @click="generatePlan">生成整改清单（落库）</el-button>
+      </div>
+
+      <el-table :data="diffItems" size="small" border max-height="520">
+        <el-table-column prop="ruleCode" label="规则" width="130" />
+        <el-table-column prop="ruleName" label="名称" min-width="190" show-overflow-tooltip />
+        <el-table-column label="变化" width="96">
+          <template #default="{ row }">
+            <el-tag size="small" :type="changeTypeTone(row.changeType)" effect="plain">{{ changeTypeLabel(row.changeType) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="affectedField" label="字段" width="130" show-overflow-tooltip />
+        <el-table-column prop="action" label="建议动作" min-width="180" show-overflow-tooltip />
+        <el-table-column label="前后结论" width="210">
+          <template #default="{ row }">
+            <span class="status-text">{{ statusLabel(row.beforeStatus) }}</span>
+            <span class="arrow">→</span>
+            <span class="status-text">{{ statusLabel(row.afterStatus) }}</span>
+          </template>
+        </el-table-column>
+      </el-table>
+      <p v-if="!diffItems.length" class="drawer-text" style="margin-top: 12px">两版结论一致，没有差异。</p>
+
+      <div class="drawer-callout">
+        <div>
+          <p class="drawer-callout__title">生成后会真正写进数据库</p>
+          <p class="drawer-callout__desc">
+            当前已有 {{ planItems.length }} 条整改项。点右侧按钮会把这次差异落库，
+            之后可以在“整改清单”里逐条勾选完成、导出 xlsx，历史会话不会被改动。
+          </p>
+        </div>
+        <el-button type="primary" :loading="planning" @click="generatePlan">
+          {{ planItems.length ? '重新生成并落库' : '生成并落库' }}
+        </el-button>
+      </div>
+
+      <div v-if="planItems.length" class="drawer-callout drawer-callout--ok">
+        <div>
+          <p class="drawer-callout__title">已落库 {{ planItems.length }} 条</p>
+          <p class="drawer-callout__desc">已完成 {{ planDone }} 条，待处理 {{ planItems.length - planDone }} 条。</p>
+        </div>
+        <el-button plain @click="openPlanFromDiff">去勾选 / 导出</el-button>
+      </div>
+    </DetailDrawer>
+
+    <!-- 整改清单 -->
+    <DetailDrawer v-model="planOpen" title="整改清单" :subtitle="`${planDone}/${planItems.length} 已完成`" size="820px">
+      <div class="drawer-section">
+        <el-progress :percentage="planPercent" :stroke-width="10" />
+      </div>
+      <el-checkbox-group v-model="doneIds" class="plan-list" @change="onPlanChange">
+        <label v-for="item in planItems" :key="item.id" class="plan-item">
+          <el-checkbox :value="item.id" />
+          <span class="plan-item__body">
+            <span class="plan-item__title">{{ item.ruleCode }} · {{ item.ruleName }}</span>
+            <span class="plan-item__desc">{{ item.action }}</span>
+          </span>
+          <el-tag size="small" :type="changeTypeTone(item.changeType)" effect="plain">{{ changeTypeLabel(item.changeType) }}</el-tag>
+        </label>
+      </el-checkbox-group>
+      <div v-if="!planItems.length" class="drawer-callout">
+        <div>
+          <p class="drawer-callout__title">清单还没落库</p>
+          <p class="drawer-callout__desc">先按 2011 → 2025 的差异生成清单，生成后这里会出现可勾选的整改项。</p>
+        </div>
+        <el-button type="primary" :loading="planning" @click="generatePlan">立即生成</el-button>
+      </div>
+      <template #footer>
+        <el-button :disabled="!planItems.length" @click="exportPlan">导出清单</el-button>
+        <el-button type="primary" @click="planOpen = false">完成</el-button>
+      </template>
+    </DetailDrawer>
+
+    <!-- 导出 -->
+    <DetailDrawer v-model="exportOpen" title="报告与导出" subtitle="报告是辅助核对材料，不构成合规认定" size="560px">
+      <div class="export-list">
+        <div class="export-item">
+          <div>
+            <div class="export-item__title">Excel 报告</div>
+            <div class="export-item__desc">含统计、问题行、条款要点，给品控和评委直接打开</div>
+          </div>
+          <el-button type="primary" plain @click="exportReportXlsx">下载</el-button>
+        </div>
+        <div class="export-item">
+          <div>
+            <div class="export-item__title">CSV 明细</div>
+            <div class="export-item__desc">UTF-8 BOM，Excel 打开不乱码，便于二次处理</div>
+          </div>
+          <el-button plain @click="exportReportCsv">下载</el-button>
+        </div>
+        <div class="export-item">
+          <div>
+            <div class="export-item__title">换版整改清单</div>
+            <div class="export-item__desc">
+              {{ planItems.length
+                ? `已落库 ${planItems.length} 条，可直接导出`
+                : '尚未落库；点“生成并下载”会先写入数据库再导出' }}
+            </div>
+          </div>
+          <el-button v-if="planItems.length" plain @click="exportPlan">下载</el-button>
+          <el-button v-else type="primary" plain :loading="planning" @click="generateAndExport">生成并下载</el-button>
+        </div>
+      </div>
+      <el-alert class="safe-notice" :title="report.safeNotice" type="info" :closable="false" show-icon />
+    </DetailDrawer>
   </div>
+
+  <div v-else class="page" v-loading="loading" element-loading-text="正在加载报告…" style="min-height: 320px" />
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { api, download, imageUrl, type CheckReport } from '../api'
 import PageHeader from '../components/PageHeader.vue'
+import ModuleCard from '../components/ModuleCard.vue'
+import DetailDrawer from '../components/DetailDrawer.vue'
 import StatusBadge from '../components/StatusBadge.vue'
-import TraceTree from '../components/TraceTree.vue'
+import { api, download, imageUrl } from '../api'
 
 const route = useRoute()
-const labelId = Number(route.params.id)
+const router = useRouter()
+const labelId = computed(() => Number(route.params.id))
+
+const report = ref<any>(null)
+const fields = ref<any[]>([])
+const diff = ref<any>(null)
+const planItems = ref<any[]>([])
 const version = ref('2025')
 const loading = ref(false)
-const report = ref<CheckReport | null>(null)
-const fields = ref<any[]>([])
-const threshold = ref(0.85)
-const activeField = ref('')
-const showBoxes = ref(true)
-const expanded = ref<string[]>([])
+const rechecking = ref(false)
+const rectifying = ref(false)
+const applying = ref(false)
+const planning = ref(false)
 
-// 坐标框必须按原图真实尺寸换算；文本标签没有图片档案时退回示意画布
-const imgW = ref(1000)
-const imgH = ref(1400)
-const recognition = ref<any>(null)
+const imageOpen = ref(false)
+const issueOpen = ref(false)
+const rectifyOpen = ref(false)
+const migrationOpen = ref(false)
 
-const statCards = computed(() => {
-  const r = report.value!
-  return [
-    { key: 'total', label: '规则总数', value: r.total, cls: '' },
-    { key: 'passed', label: '已通过', value: r.passed, cls: 'bj-stat--pass' },
-    { key: 'mismatch', label: '不一致', value: r.mismatch, cls: 'bj-stat--fail' },
-    { key: 'needVerify', label: '需核实', value: r.needVerify, cls: 'bj-stat--warn' },
-    { key: 'insufficient', label: '信息不足', value: r.insufficient, cls: 'bj-stat--muted' },
-    { key: 'issues', label: '问题条目', value: r.issues.length, cls: '' }
-  ]
+// 告诉用户“现在是什么值”，比给一个泛泛的示例更好改
+const rectifyPlaceholder = computed(() => {
+  const f = fields.value.find((x) => x.fieldKey === rectifyForm.fieldKey)
+  if (!f) return '例如：能量 2000kJ 6%'
+  return `当前：${f.fieldValue || '（空）'}`
 })
-
-const boxFields = computed(() => fields.value.filter((f: any) => f.bboxW && f.bboxH))
-
-function boxStyle(f: any) {
-  return {
-    left: `${(f.bboxX / imgW.value) * 100}%`,
-    top: `${(f.bboxY / imgH.value) * 100}%`,
-    width: `${(f.bboxW / imgW.value) * 100}%`,
-    height: `${(f.bboxH / imgH.value) * 100}%`
-  }
-}
-
-async function reload() {
-  loading.value = true
-  try {
-    report.value = await api.report(labelId, version.value) as CheckReport
-    fields.value = await api.fields(labelId)
-    recognition.value = null
-    try {
-      recognition.value = await api.labelImage(labelId)
-      const w = recognition.value?.image?.originalWidth
-      const h = recognition.value?.image?.originalHeight
-      if (w > 0 && h > 0) {
-        imgW.value = w
-        imgH.value = h
-      }
-    } catch {
-      // 纯文字标签没有图片档案，沿用示意画布
-    }
-  } finally {
-    loading.value = false
-  }
-}
-
-async function recheck() {
-  loading.value = true
-  try {
-    report.value = await api.check(labelId, version.value) as CheckReport
-    ElMessage.success('已重新核对，旧结果被覆盖（同版本幂等）')
-  } finally {
-    loading.value = false
-  }
-}
-
-function onExpand(row: any, rows: any[]) {
-  expanded.value = rows.map((r: any) => r.ruleCode)
-}
-
-function locate(fieldKey: string) {
-  activeField.value = fieldKey
-  const el = document.querySelector('.evidence')
-  el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-}
+const planOpen = ref(false)
+const exportOpen = ref(false)
 
 const rectifyForm = reactive({ fieldKey: '', value: '' })
 const rectifyResult = ref<any>(null)
-const rectifying = ref(false)
+const doneIds = ref<number[]>([])
 
-function prefillRectify(row: any) {
-  rectifyForm.fieldKey = row.evidenceFieldKey || ''
-  const f = fields.value.find((x: any) => x.fieldKey === rectifyForm.fieldKey)
-  rectifyForm.value = f?.fieldValue || ''
+const diffItems = computed(() => diff.value?.items || [])
+const planDone = computed(() => planItems.value.filter((i) => i.done).length)
+const planPercent = computed(() => (planItems.value.length ? Math.round((planDone.value / planItems.value.length) * 100) : 0))
+
+async function load() {
+  loading.value = true
+  try {
+    report.value = await api.report(labelId.value, version.value)
+    fields.value = await api.fields(labelId.value)
+    await loadDiff()
+    await loadPlan()
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadDiff() {
+  diff.value = await api.migrationDiff(labelId.value, '2011', '2025')
+}
+
+async function loadPlan() {
+  planItems.value = await api.migrationItems(labelId.value, '2011', '2025')
+  doneIds.value = planItems.value.filter((i) => i.done).map((i) => i.id)
+}
+
+async function recheck() {
+  rechecking.value = true
+  try {
+    const session: any = await api.createSession(version.value, labelId.value)
+    ElMessage.success(`已重新核对，并记录为会话 #${session.id}`)
+    rectifyResult.value = null
+    await load()
+  } finally {
+    rechecking.value = false
+  }
+}
+
+function openRectify(issue?: any) {
   rectifyResult.value = null
+  if (issue) {
+    rectifyForm.fieldKey = issue.evidenceFieldKey || ''
+    rectifyForm.value = ''
+    // 从问题清单跳进来时先收起清单，避免两个抽屉叠在一起
+    issueOpen.value = false
+  }
+  rectifyOpen.value = true
 }
 
 async function runRectify() {
@@ -375,294 +508,243 @@ async function runRectify() {
   }
   rectifying.value = true
   try {
-    rectifyResult.value = await api.rectify(labelId, rectifyForm.fieldKey, rectifyForm.value, version.value)
+    rectifyResult.value = await api.rectify(labelId.value, rectifyForm.fieldKey, rectifyForm.value, version.value)
   } finally {
     rectifying.value = false
   }
 }
 
 async function applyRectify() {
-  const res: any = await api.correctField(labelId, rectifyForm.fieldKey, rectifyForm.value, version.value)
-  ElMessage.success(`已保存修正，只重算依赖该字段的 ${res.affectedRules ?? 0} 条规则`)
-  rectifyResult.value = null
-  report.value = await api.report(labelId, version.value) as CheckReport
-  fields.value = await api.fields(labelId)
+  if (!rectifyResult.value) return
+  applying.value = true
+  try {
+    const result: any = await api.correctField(
+      labelId.value, rectifyForm.fieldKey, rectifyForm.value, version.value
+    )
+    ElMessage.success(`已保存，只重算依赖该字段的 ${result.affectedRules} 条规则`)
+    rectifyOpen.value = false
+    rectifyResult.value = null
+    await load()
+  } finally {
+    applying.value = false
+  }
 }
 
-const diffFrom = ref('2011')
-const diffTo = ref('2025')
-const diff = ref<any>(null)
-const planItems = ref<any[]>([])
-const planning = ref(false)
-
-async function loadDiff() {
-  diff.value = await api.migrationDiff(labelId, diffFrom.value, diffTo.value)
-}
-
-async function makePlan() {
+async function generatePlan() {
   planning.value = true
   try {
-    const res: any = await api.migrationPlan(labelId, diffFrom.value, diffTo.value)
-    planItems.value = await api.migrationItems(labelId, diffFrom.value, diffTo.value) as any[]
-    ElMessage.success(`清单已落库，共 ${res.persisted} 条`)
+    const result: any = await api.migrationPlan(labelId.value, '2011', '2025')
+    diff.value = result
+    await loadPlan()
+    ElMessage.success(result.persisted ? `清单已落库，共 ${result.persisted} 条` : '清单已生成')
   } finally {
     planning.value = false
   }
 }
 
-async function toggleDone(row: any, value: any) {
-  await api.migrationDone(row.id, !!value)
-  planItems.value = await api.migrationItems(labelId, diffFrom.value, diffTo.value) as any[]
-}
-
-function exportXlsx() {
-  download(`/labels/${labelId}/export.xlsx?version=${version.value}`)
-}
-function exportCsv() {
-  download(`/labels/${labelId}/export?version=${version.value}`)
-}
-function exportPlan() {
-  download(`/migration/export.xlsx?labelId=${labelId}&from=${diffFrom.value}&to=${diffTo.value}`)
-}
-
-onMounted(async () => {
-  const meta: any = await api.meta()
-  threshold.value = meta.confidenceThreshold ?? 0.85
-  await reload()
-  await loadDiff()
-  const items: any[] = await api.migrationItems(labelId, diffFrom.value, diffTo.value) as any[]
-  planItems.value = items
-  // 从批量矩阵点进来时带上 ?rule=，直接展开那一条
-  if (typeof route.query.rule === 'string') {
-    expanded.value = [route.query.rule]
+/** 导出前兜底：没有落库就先落库，避免下载到空表 */
+async function generateAndExport() {
+  if (!planItems.value.length) {
+    await generatePlan()
   }
+  if (planItems.value.length) {
+    exportPlan()
+  } else {
+    ElMessage.warning('这次没有需要整改的差异')
+  }
+}
+
+function openPlanFromDiff() {
+  migrationOpen.value = false
+  planOpen.value = true
+}
+
+async function onPlanChange(values: any[]) {
+  const ids = new Set(values.map(Number))
+  for (const item of planItems.value) {
+    const want = ids.has(item.id)
+    if (!!item.done !== want) {
+      await api.migrationDone(item.id, want)
+      item.done = want
+    }
+  }
+}
+
+function exportReportXlsx() {
+  download(`/labels/${labelId.value}/export.xlsx?version=${version.value}`)
+}
+
+function exportReportCsv() {
+  download(`/labels/${labelId.value}/export?version=${version.value}`)
+}
+
+function exportPlan() {
+  download(`/migration/export.xlsx?labelId=${labelId.value}&from=2011&to=2025`)
+}
+
+function openImageTab() {
+  if (report.value?.imageKey) {
+    window.open(imageUrl(report.value.imageKey), '_blank')
+  }
+}
+
+function statusLabel(status?: string) {
+  const map: Record<string, string> = {
+    PASSED: '通过',
+    MISMATCH: '不一致',
+    NEED_VERIFY: '需核实',
+    INSUFFICIENT: '信息不足'
+  }
+  return map[status || ''] || status || '—'
+}
+
+function changeTypeLabel(type?: string) {
+  const map: Record<string, string> = {
+    ADDED: '新增',
+    REMOVED: '废除',
+    REPEALED: '废除',
+    CHANGED: '变化',
+    SAME: '一致'
+  }
+  return map[type || ''] || type || '—'
+}
+
+function changeTypeTone(type?: string) {
+  if (type === 'ADDED') return 'success'
+  if (type === 'REMOVED' || type === 'REPEALED') return 'info'
+  if (type === 'CHANGED') return 'warning'
+  return 'info'
+}
+
+function actionLabel(level?: string) {
+  if (level === 'MUST_FIX') return '必须整改'
+  if (level === 'SHOULD_FIX') return '建议整改'
+  if (level === 'SUGGEST') return '可优化'
+  return '—'
+}
+
+function prettyTrace(trace: any) {
+  try {
+    return JSON.stringify(trace, null, 2)
+  } catch {
+    return String(trace)
+  }
+}
+
+watch(version, () => {
+  rectifyResult.value = null
+  load()
 })
+
+onMounted(load)
 </script>
 
 <style scoped>
-.report-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
-  gap: 18px;
-  align-items: start;
-}
-
-.evidence-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.evidence-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  margin-top: 9px;
-  color: var(--bj-ink-3);
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: 10px;
-}
-
-.evidence-hint {
-  margin-top: 4px;
-}
-
-.stage {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 5 / 7;
-  overflow: hidden;
-  background: #f8fafb;
-  border: 1px dashed var(--bj-line-strong);
-  border-radius: 9px;
-}
-
-.shot {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.schematic {
-  padding: 8px;
-}
-
-.schematic-note {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  left: 8px;
-  color: var(--bj-ink-3);
-  font-size: 10px;
-  line-height: 1.5;
-}
-
-.box {
-  position: absolute;
-  border: 1px solid rgba(15, 118, 110, 0.55);
-  background: rgba(15, 118, 110, 0.08);
-  border-radius: 3px;
-  transition: all 0.15s ease;
-}
-
-.box.active {
-  border-color: var(--bj-danger);
-  background: rgba(180, 35, 24, 0.12);
-  box-shadow: 0 0 0 2px rgba(180, 35, 24, 0.18);
-}
-
-.box-tag {
-  position: absolute;
-  top: -16px;
-  left: 0;
-  color: var(--bj-primary);
-  font-size: 9px;
-  white-space: nowrap;
-}
-
-.box.active .box-tag {
-  color: var(--bj-danger);
-}
-
-.detail {
+.report-page {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 10px 16px 16px;
+  gap: 16px;
 }
 
-.detail-block {
-  min-width: 0;
+.safe-notice {
+  margin-top: 2px;
 }
 
-.detail-title {
-  margin-bottom: 6px;
-  color: var(--bj-ink);
+.trace-json {
+  margin: 0;
+  max-height: 360px;
+  overflow: auto;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #0f1a1f;
+  color: #cfe8e2;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  line-height: 1.65;
+}
+
+.status-text {
   font-size: 12px;
-  font-weight: 650;
+  color: var(--ink-700);
 }
 
-.clause {
-  padding: 9px 11px;
-  color: var(--bj-ink-2);
-  font-size: 11px;
-  line-height: 1.75;
-  background: var(--bj-surface-muted);
-  border-left: 3px solid var(--bj-primary);
-  border-radius: 0 6px 6px 0;
+.arrow {
+  margin: 0 6px;
+  color: var(--ink-400);
 }
 
-.detail-human {
-  margin-top: 5px;
-}
-
-.detail-actions {
+.plan-list {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 8px;
 }
 
-.rule-code {
-  color: var(--bj-ink);
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.rule-name {
-  margin-top: 2px;
-  color: var(--bj-ink-3);
-  font-size: 11px;
-}
-
-.actual {
-  color: var(--bj-ink-2);
-  font-size: 11px;
-  line-height: 1.55;
-  word-break: break-all;
-}
-
-.expected {
-  margin-top: 2px;
-  color: var(--bj-ink-3);
-  font-size: 10px;
+.plan-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
   line-height: 1.5;
 }
 
-.rectify {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-top: 12px;
-  margin-top: 4px;
-  border-top: 1px dashed var(--bj-line);
+.plan-item :deep(.el-checkbox) {
+  height: auto;
+  margin-top: 1px;
 }
 
-.rectify-summary {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  margin-bottom: 3px;
-}
-
-.rectify-metric {
+.plan-item__body {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 3px;
-  padding: 7px 8px;
-  color: var(--bj-ink-3);
-  font-size: 10px;
-  background: var(--bj-surface-muted);
-  border: 1px solid var(--bj-line);
-  border-radius: 6px;
 }
 
-.rectify-metric strong {
-  color: var(--bj-ink);
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: 14px;
+.plan-item__title {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink-800);
+  word-break: break-word;
 }
 
-.rect-item {
-  color: var(--bj-ink-3);
-  font-size: 11px;
-  line-height: 1.55;
-}
-
-.rect-item.solved {
-  color: var(--bj-success);
-}
-
-.rect-item.added {
-  color: var(--bj-danger);
-}
-
-.plan {
-  padding-top: 12px;
-  margin-top: 12px;
-  border-top: 1px dashed var(--bj-line);
-}
-
-.plan-title {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-  margin-bottom: 7px;
-  color: var(--bj-ink);
+.plan-item__desc {
+  display: block;
   font-size: 12px;
-  font-weight: 650;
+  line-height: 1.6;
+  color: var(--ink-500);
+  word-break: break-word;
 }
 
-@media (max-width: 1180px) {
-  .report-layout {
-    grid-template-columns: 1fr;
-  }
+.export-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
 }
 
-@media (max-width: 560px) {
-  .rectify-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.export-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.export-item__title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.export-item__desc {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--ink-500);
 }
 </style>

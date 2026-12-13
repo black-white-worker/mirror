@@ -104,14 +104,26 @@ public class RecognitionService {
                 outcome.degraded(), outcome.degradeReason());
     }
 
-    /** 读取某个标签最近一次图片档案，供报告页叠框 */
+    /** 读取某个标签最近一次图片档案；纯文字标签没有图片，图片是可选素材 */
     public Dtos.RecognitionView viewOfLabel(Long labelId) {
         LabelImage image = imageMapper.selectOne(Wrappers.<LabelImage>lambdaQuery()
                 .eq(LabelImage::getLabelId, labelId)
                 .orderByDesc(LabelImage::getId)
                 .last("limit 1"));
         if (image == null) {
-            throw new BizException(404, "该标签没有图片档案: " + labelId);
+            Label label = labelMapper.selectById(labelId);
+            if (label == null) {
+                throw new BizException(404, "标签不存在: " + labelId);
+            }
+            List<LabelField> fields = fieldMapper.selectList(Wrappers.<LabelField>lambdaQuery()
+                    .eq(LabelField::getLabelId, labelId)
+                    .orderByAsc(LabelField::getId));
+            return new Dtos.RecognitionView(label.getId(), label.getLabelNo(), null, null,
+                    toFieldViews(fields),
+                    label.getSource() == null ? "TEXT" : label.getSource(),
+                    false, null, null,
+                    "该标签按文字录入，没有图片档案。图片是可选素材，不影响规则核对。",
+                    List.of());
         }
         Label label = labelMapper.selectById(labelId);
         List<LabelField> fields = fieldMapper.selectList(Wrappers.<LabelField>lambdaQuery()
@@ -163,6 +175,7 @@ public class RecognitionService {
     private Label createLabel(String productName, String category, String skuCode, String imageKey,
                               OcrChain.OcrOutcome outcome, List<StructuredField> fields) {
         Label label = new Label();
+        label.setOwnerId(com.biaojing.common.UserContext.userIdOrNull());
         label.setLabelNo("L-" + System.currentTimeMillis());
         label.setProductName(productName == null || productName.isBlank() ? "图片标签" : productName);
         label.setCategory(category);
