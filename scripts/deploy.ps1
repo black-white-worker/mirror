@@ -192,5 +192,11 @@ if ($LASTEXITCODE -ne 0) {
     throw "Remote deploy failed (exit $LASTEXITCODE)"
 }
 
+# ---------------------------------------------------------------------
+# 6) 清理本机临时产物；失败时保留，方便排查
+# ---------------------------------------------------------------------
+if (Test-Path $Stage) { Remove-Item $Stage -Recurse -Force -ErrorAction SilentlyContinue }
+if (Test-Path $Archive) { Remove-Item $Archive -Force -ErrorAction SilentlyContinue }
+
 Write-Host ""
 Write-Host ("Done in {0:N1} min: http://{1}:8083/" -f $Total.Elapsed.TotalMinutes, $Server)
