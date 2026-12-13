@@ -30,6 +30,7 @@ import java.util.Map;
 public class HttpCloudOcrClient implements OcrClient {
 
     private final boolean enabled;
+    private final String provider;
     private final String endpoint;
     private final String apiKey;
     private final long timeoutMs;
@@ -38,10 +39,12 @@ public class HttpCloudOcrClient implements OcrClient {
 
     public HttpCloudOcrClient(
             @Value("${app.recognition.cloud-enabled:false}") boolean enabled,
+            @Value("${app.ocr.cloud.provider:http}") String provider,
             @Value("${app.ocr.cloud.endpoint:}") String endpoint,
             @Value("${app.ocr.cloud.api-key:}") String apiKey,
             @Value("${app.ocr.cloud.timeout-ms:3000}") long timeoutMs) {
         this.enabled = enabled;
+        this.provider = provider == null ? "http" : provider.trim();
         this.endpoint = endpoint;
         this.apiKey = apiKey;
         this.timeoutMs = timeoutMs;
@@ -57,7 +60,10 @@ public class HttpCloudOcrClient implements OcrClient {
 
     @Override
     public boolean enabled() {
-        return enabled && endpoint != null && !endpoint.isBlank();
+        // 通用 HTTP 协议只在 provider=http（或未填）时启用；
+        // provider=aliyun 时交给 AliyunOcrClient，避免两个云引擎同时抢降级链首位。
+        boolean usesHttp = provider.isBlank() || "http".equalsIgnoreCase(provider);
+        return enabled && usesHttp && endpoint != null && !endpoint.isBlank();
     }
 
     @Override

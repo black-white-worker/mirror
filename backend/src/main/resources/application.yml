@@ -77,9 +77,15 @@ app:
     endpoint: ${OCR_ENDPOINT:http://localhost:8866}
     timeout-ms: ${OCR_TIMEOUT_MS:20000}
     cloud:
-      # 云 OCR 适配器：约定 POST {endpoint}，具体厂商字段在 HttpCloudOcrClient 里转换
+      # 云 OCR 适配器：provider=http 走通用约定（HttpCloudOcrClient），
+      # provider=aliyun 走阿里云 RecognizeGeneral（AliyunOcrClient，需 AK/SK）。
+      provider: ${CLOUD_OCR_PROVIDER:http}
       endpoint: ${CLOUD_OCR_ENDPOINT:}
       api-key: ${CLOUD_OCR_API_KEY:}
+      # 阿里云：AccessKey 不是“API Key”；只授权 AliyunOCRFullAccess 的 RAM 用户即可
+      access-key-id: ${ALIYUN_OCR_ACCESS_KEY_ID:}
+      access-key-secret: ${ALIYUN_OCR_ACCESS_KEY_SECRET:}
+      region-id: ${ALIYUN_OCR_REGION_ID:cn-hangzhou}
       timeout-ms: ${CLOUD_OCR_TIMEOUT_MS:3000}
   recognition:
     # 识别管线：单图上限 20MB；预置结果为默认兜底，云/本地默认关闭，避免误以为在实时识别
